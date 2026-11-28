@@ -51,6 +51,51 @@ const subjects = ['Unable to access my account', 'Question about billing', 'Need
 const visitorNames = ['Sam Taylor', 'Riley Jordan', 'Avery Morgan', 'Quinn Parker', 'Drew Campbell', 'Skyler Reed'];
 const now = Date.now();
 
+// Ensure every seeded workspace has three independent, active visitor fixtures for
+// the three-runner mixed-chat benchmark. Existing conversations and their history
+// are never modified; only missing synthetic benchmark rows are added.
+async function ensureBenchmarkChatFixtures(client, orgId, workspaceNumber) {
+  const active = await client.query(
+    "select count(*)::int as count from chat_conversations where org_id=$1 and visitor_key like 'stg-visitor-%' and status in ('open','pending','on_hold') and chat_number is not null",
+    [orgId]
+  );
+  const missing = Math.max(0, 3 - Number(active.rows[0]?.count || 0));
+  if (!missing) return 0;
+
+  const agent = await client.query(
+    'select m."userId" as id from "member" m where m."organizationId"=$1 order by m."createdAt" asc limit 1',
+    [orgId]
+  );
+  const agentId = agent.rows[0]?.id || null;
+  let created = 0;
+  for (let slot = 1; slot <= 3 && created < missing; slot++) {
+    const visitorKey = `stg-visitor-${orgId}-benchmark-${slot}`;
+    const exists = await client.query(
+      "select 1 from chat_conversations where org_id=$1 and visitor_key=$2 and status in ('open','pending','on_hold') limit 1",
+      [orgId, visitorKey]
+    );
+    if (exists.rowCount) continue;
+    await client.query(
+      `insert into chat_conversations
+        (org_id,subject,status,requester_name,requester_email,visitor_key,assignee_id,priority,page_url,page_title,referrer,user_agent,source,created_at,updated_at)
+       values ($1,$2,'open',$3,$4,$5,$6,'normal','https://demo.example.invalid/','Synthetic benchmark page',
+         'https://search.example.invalid/','Synthetic Browser / Staging','widget',now(),now())`,
+      [orgId, `Synthetic benchmark visitor ${slot}`, `Staging Benchmark Visitor ${slot}`,
+        `benchmark-${workspaceNumber}-${slot}@example.invalid`, visitorKey, agentId]
+    );
+    created++;
+  }
+  const verified = await client.query(
+    "select count(*)::int as count from chat_conversations where org_id=$1 and visitor_key like 'stg-visitor-%' and status in ('open','pending','on_hold') and chat_number is not null",
+    [orgId]
+  );
+  if (Number(verified.rows[0]?.count || 0) < 3) {
+    throw new Error(`Could not provision three active synthetic benchmark chats for ${orgId}; found ${verified.rows[0]?.count || 0}.`);
+  }
+  console.log(`Ensured three active synthetic benchmark chats for ${orgId} (added ${created}).`);
+  return created;
+}
+
 try {
   const orgIds = [];
   for (let n = 1; n <= workspaceCount; n++) {
@@ -72,27 +117,7 @@ try {
           'insert into chat_settings (org_id,enabled,title,greeting) values ($1,true,$2,$3) on conflict (org_id) do update set enabled=true',
           [orgId, `Chat with EffDesk Staging Workspace ${String(n).padStart(2, '0')}`, 'Hello! This is a synthetic staging conversation.']
         );
-        // Older seeded databases may have no active visitor chats left. Reconcile
-        // one deterministic active synthetic conversation without touching history.
-        const activeChats = await client.query(
-          "select count(*)::int as count from chat_conversations where org_id=$1 and visitor_key like 'stg-visitor-%' and status in ('open','pending','on_hold') and chat_number is not null",
-          [orgId]
-        );
-        if (Number(activeChats.rows[0]?.count || 0) === 0) {
-          const agent = await client.query(
-            'select m."userId" as id from "member" m where m."organizationId"=$1 order by m."createdAt" asc limit 1',
-            [orgId]
-          );
-          await client.query(
-            `insert into chat_conversations
-              (org_id,subject,status,requester_name,requester_email,visitor_key,assignee_id,priority,page_url,page_title,referrer,user_agent,source,created_at,updated_at)
-             values ($1,'Synthetic HTTP benchmark visitor','open','Staging HTTP Visitor','http-benchmark@example.invalid',
-               $2,$3,'normal','https://demo.example.invalid/','Synthetic benchmark page',
-               'https://search.example.invalid/','Synthetic Browser / Staging','widget',now(),now())`,
-            [orgId, `stg-visitor-${orgId}-http-benchmark`, agent.rows[0]?.id || null]
-          );
-          console.log(`Reconciled one active synthetic visitor chat for ${orgId}.`);
-        }
+        await ensureBenchmarkChatFixtures(client, orgId, n);
         await client.query('commit');
         console.log(`Skipping ${orgId}: existing synthetic data retained; Live Chat entitlement and enabled settings ensured.`);
         continue;
@@ -184,6 +209,8 @@ try {
          from chat_conversations where org_id=$1 and visitor_key like 'stg-visitor-%'`,
         [orgId]
       );
+
+      await ensureBenchmarkChatFixtures(client, orgId, n);
 
       await client.query('commit');
       console.log(`Seeded ${orgId}: ${agentsPerWorkspace} agents, ${ticketsPerWorkspace} tickets, ${chatsPerWorkspace} chats, Live Chat entitlement enabled.`);
