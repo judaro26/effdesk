@@ -12,13 +12,13 @@ const SAFE_KEYS = new Set(['messages', 'message_id', 'email_kind', 'email_ok']);
 // Redact common identifiers/secrets and quoted values before they reach any log sink.
 function scrubText(value) {
   return String(value)
-    .replace(/\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b/gi, '[email]')
-    .replace(/\\bBearer\\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [removed]')
-    .replace(/\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\b/g, '[token]')
-    .replace(/([?&](?:token|key|secret|code|auth|signature|password)=)[^&#\\s]*/gi, '$1[removed]')
-    .replace(/\\b(password|passwd|token|secret|api[_-]?key|authorization|cookie|session|email|phone)\\s*([:=])\\s*([^\\s,;]+)/gi, '$1$2[removed]')
-    .replace(/(['"])(?:(?!\\1).){8,}?\\1/g, '[quoted value]')
-    .replace(/\\b(?:[A-F0-9]{32,}|[A-Za-z0-9_-]{40,})\\b/gi, '[opaque value]')
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[email]')
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [removed]')
+    .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, '[token]')
+    .replace(/([?&](?:token|key|secret|code|auth|signature|password)=)[^&#\s]*/gi, '$1[removed]')
+    .replace(/\b(password|passwd|token|secret|api[_-]?key|authorization|cookie|session|email|phone)\s*([:=])\s*([^\s,;]+)/gi, '$1$2[removed]')
+    .replace(/(['"])(?:(?!\1).){8,}?\1/g, '[quoted value]')
+    .replace(/\b(?:[A-F0-9]{32,}|[A-Za-z0-9_-]{40,})\b/gi, '[opaque value]')
     .slice(0, 300);
 }
 export function scrub(v, depth = 0) {
