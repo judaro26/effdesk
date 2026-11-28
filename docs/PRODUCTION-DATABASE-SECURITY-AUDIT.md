@@ -4,11 +4,11 @@ The Production database security audit GitHub Actions workflow is manually trigg
 
 ## One-time setup
 
-1. In Neon, create a dedicated audit login for the production database. Do not use the application owner or migration role.
-2. Grant only the catalog visibility and metadata access needed to inspect PostgreSQL role attributes and RLS policy metadata. The workflow does not need customer-row access.
-3. Create a pooled connection string for that audit login, with SSL enabled.
-4. In GitHub repository Actions secrets, add PRODUCTION_DATABASE_AUDIT_URL. Never put this value in workflow inputs, logs, or commits.
-5. Run Actions → Production database security audit → Run workflow, and explicitly check confirm_production.
+1. In the Netlify production site's environment variables, identify the exact pooled DATABASE_URL used by the running application. This is the runtime role we need to verify—not a separate audit login.
+2. In GitHub repository Actions secrets, add PRODUCTION_RUNTIME_DATABASE_URL with that exact value. This stores a production database credential in GitHub Actions, so restrict repository access and do not expose it to untrusted workflows or pull-request code.
+3. Run Actions → Production database security audit → Run workflow, and explicitly check confirm_production.
+
+The script issues only hard-coded PostgreSQL catalog/metadata SELECT statements inside a READ ONLY transaction. It does not read customer rows, and it refuses staging/test/dev database names. If you do not want the production runtime credential stored in GitHub, do not add the secret; we can design a separate verification path, but a separate audit role cannot prove the actual runtime role's privileges.
 
 The script independently refuses URLs that are not credentialed pooled Neon URLs or whose database name resembles staging, test, development, or sandbox. It opens a PostgreSQL READ ONLY transaction and does not run migrations, alter roles, change policies, or read customer rows.
 
