@@ -59,6 +59,9 @@ jobs:
       - name: Test effective tenant RLS policy evaluation
         run: node scripts/test-tenant-rls-audit.js
 
+      - name: Test production database audit safety guard
+        run: node scripts/test-production-db-audit.js
+
       - name: Test staging load-test safety guard (no database connection)
         run: node scripts/test-staging-load.js
 

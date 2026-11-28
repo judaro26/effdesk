@@ -1,0 +1,25 @@
+# Production database security audit
+
+The Production database security audit GitHub Actions workflow is manually triggered and read-only. It checks the named production runtime role's superuser and BYPASSRLS attributes (including membership in privileged roles), then audits every public table with an org_id column for forced RLS and effective tenant policy coverage.
+
+## One-time setup
+
+1. In Neon, create a dedicated, non-privileged audit login for the production database. It must not be a superuser, have BYPASSRLS, or be a member of a privileged role.
+2. Grant the audit login CONNECT to the production database. The audit reads PostgreSQL role/catalog and RLS policy metadata only; it does not need SELECT access to customer tables.
+3. Create a pooled connection string for that audit login, with SSL enabled.
+4. In GitHub repository Actions secrets, add PRODUCTION_AUDIT_DATABASE_URL with the audit login's pooled connection string. This avoids storing the powerful production runtime credential in GitHub.
+5. Find the username portion of the Netlify production site's DATABASE_URL. This is the runtime role to inspect.
+6. Run Actions → Production database security audit → Run workflow, enter that exact role name in runtime_role, and explicitly check confirm_production.
+
+The script refuses non-Neon/non-pooled URLs and database names resembling staging, test, development, or sandbox. It opens a PostgreSQL READ ONLY transaction and does not run migrations, alter roles, change policies, or read customer rows. It checks the named runtime role's direct superuser/BYPASSRLS flags and its membership in privileged roles, as well as ensuring the audit connection itself is not privileged.
+
+If the audit login cannot read PostgreSQL role or policy metadata in your Neon configuration, the workflow will fail closed; do not grant it customer-table access to work around that without reviewing the required permissions first.
+
+## Interpreting results
+
+- role_bypass_protection: PASS means the named production runtime role has neither superuser nor BYPASSRLS and is not a member of a privileged role; the audit login is also non-privileged.
+- protected means forced RLS and tenant-aware policies cover all SQL commands.
+- documented_exception means an intentionally cross-tenant resolver/control-plane table, with its rationale listed in the report.
+- unapproved_gap means an unapproved table/policy gap; the workflow fails.
+
+A passing result is a metadata/configuration audit, not a penetration test or proof of full application-level authorization. Review every documented exception and separately validate tenant access paths in the application.
