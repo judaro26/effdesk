@@ -68,22 +68,28 @@ async function ensureBenchmarkChatFixtures(client, orgId, workspaceNumber) {
   );
   const agentId = agent.rows[0]?.id || null;
   let created = 0;
-  for (let slot = 1; slot <= 3 && created < missing; slot++) {
+  for (let slot = 1; slot <= 3; slot++) {
     const visitorKey = `stg-visitor-${orgId}-benchmark-${slot}`;
     const exists = await client.query(
       "select 1 from chat_conversations where org_id=$1 and visitor_key=$2 and status in ('open','pending','on_hold') limit 1",
       [orgId, visitorKey]
     );
-    if (exists.rowCount) continue;
-    await client.query(
-      `insert into chat_conversations
-        (org_id,subject,status,requester_name,requester_email,visitor_key,assignee_id,priority,page_url,page_title,referrer,user_agent,source,created_at,updated_at)
-       values ($1,$2,'open',$3,$4,$5,$6,'normal','https://demo.example.invalid/','Synthetic benchmark page',
-         'https://search.example.invalid/','Synthetic Browser / Staging','widget',now(),now())`,
-      [orgId, `Synthetic benchmark visitor ${slot}`, `Staging Benchmark Visitor ${slot}`,
-        `benchmark-${workspaceNumber}-${slot}@example.invalid`, visitorKey, agentId]
+    if (!exists.rowCount) {
+      await client.query(
+        `insert into chat_conversations
+          (org_id,subject,status,requester_name,requester_email,visitor_key,assignee_id,priority,page_url,page_title,referrer,user_agent,source,created_at,updated_at)
+         values ($1,$2,'open',$3,$4,$5,$6,'normal','https://demo.example.invalid/','Synthetic benchmark page',
+           'https://search.example.invalid/','Synthetic Browser / Staging','widget',now(),now())`,
+        [orgId, `Synthetic benchmark visitor ${slot}`, `Staging Benchmark Visitor ${slot}`,
+          `benchmark-${workspaceNumber}-${slot}@example.invalid`, visitorKey, agentId]
+      );
+      created++;
+    }
+    const current = await client.query(
+      "select count(*)::int as count from chat_conversations where org_id=$1 and visitor_key like 'stg-visitor-%' and status in ('open','pending','on_hold') and chat_number is not null",
+      [orgId]
     );
-    created++;
+    if (Number(current.rows[0]?.count || 0) >= 3) break;
   }
   const verified = await client.query(
     "select count(*)::int as count from chat_conversations where org_id=$1 and visitor_key like 'stg-visitor-%' and status in ('open','pending','on_hold') and chat_number is not null",
