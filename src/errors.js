@@ -4,6 +4,23 @@ import crypto from 'node:crypto';
 import { platformAdmins } from './config.js';
 
 const clean = (v, n) => String(v == null ? '' : v).replace(/\u0000/g, '').slice(0, n);
+
+// Browser reports are public input. Keep useful diagnostics, but remove common
+// credentials, email addresses, and URL query/fragment data before persistence
+// or owner email alerts. Never rely on the browser to perform this redaction.
+export function scrubBrowserValue(value, max = 1200) {
+  return clean(value, max)
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [redacted]')
+    .replace(/\b(?:effk|sk|rk|pk|whsec|pdl_live|pdl_sdbx)_[A-Za-z0-9_-]{8,}\b/gi, '[redacted]')
+    .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{8,}\b/g, '[redacted]')
+    .replace(/\b(password|passwd|secret|token|authorization|api[_-]?key)\s*([=:])\s*("[^"]*"|'[^']*'|[^\s,;]+)/gi, '$1$2[redacted]')
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[email]')
+    .replace(/https?:\/\/[^\s"'<>]+/gi, raw => {
+      try { const u = new URL(raw); return u.origin + u.pathname; }
+      catch { return '[url]'; }
+    })
+    .slice(0, max);
+}
 // the same failure must give the same fingerprint whatever the ids and numbers in the message: strip uuids, long hex, digits and quoted values
 export const normalize = m => clean(m, 300).toLowerCase().replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/g, '#').replace(/\b[0-9a-f]{12,}\b/g, '#').replace(/\d+/g, '#').replace(/'[^']*'|"[^"]*"/g, '?').trim();
 const firstFrame = s => (String(s || '').split('\n').find(l => /^\s*at /.test(l)) || '').replace(/:\d+:\d+\)?$/, '').replace(/\(.*[\\/]/, '(').trim();
@@ -48,10 +65,12 @@ export const openCount = async pool => (await pool.query('select count(*)::int n
 
 // a script error reported by a browser: strangers can post these, so what is stored is capped and the number of new kinds per day is limited
 export async function recordBrowserError(pool, mailer, env, b, now = Date.now()) {
-  const message = clean(b && b.message, 300); if (!message) return { ok: false, status: 400, error: 'Nothing to record.' };
-  const fp = fingerprint({ source: 'browser', fn: 'browser', name: clean(b.name, 80) || 'Error', message, stack: clean(b.stack, 1200) });
+  const message = scrubBrowserValue(b && b.message, 300); if (!message) return { ok: false, status: 400, error: 'Nothing to record.' };
+  const name = scrubBrowserValue(b && b.name, 80) || 'Error';
+  const stack = scrubBrowserValue(b && b.stack, 1200);
+  const fp = fingerprint({ source: 'browser', fn: 'browser', name, message, stack });
   const known = (await pool.query('select 1 from error_events where fingerprint = $1', [fp])).rowCount;
   if (!known && (await pool.query("select count(*)::int n from error_events where source = 'browser' and first_seen > now() - interval '24 hours'")).rows[0].n >= 100) return { ok: true, dropped: true };
-  const page = (() => { try { return new URL(String(b.page || ''), 'https://x.test').pathname; } catch { return ''; } })();
-  return recordError(pool, mailer, env, { source: 'browser', fn: 'browser', name: clean(b.name, 80) || 'Error', message, stack: clean(b.stack, 1200), path: page }, now);
+  const page = (() => { try { return scrubBrowserValue(new URL(String(b.page || ''), 'https://x.test').pathname, 200); } catch { return ''; } })();
+  return recordError(pool, mailer, env, { source: 'browser', fn: 'browser', name, message, stack, path: page }, now);
 }
