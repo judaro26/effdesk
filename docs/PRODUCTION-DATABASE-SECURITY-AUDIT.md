@@ -4,17 +4,20 @@ The Production database security audit GitHub Actions workflow is manually trigg
 
 ## One-time setup
 
-1. In the Netlify production site's environment variables, identify the exact pooled DATABASE_URL used by the running application. This is the runtime role we need to verify—not a separate audit login.
-2. In GitHub repository Actions secrets, add PRODUCTION_RUNTIME_DATABASE_URL with that exact value. This stores a production database credential in GitHub Actions, so restrict repository access and do not expose it to untrusted workflows or pull-request code.
-3. Run Actions → Production database security audit → Run workflow, and explicitly check confirm_production.
+1. In Neon, create a dedicated, non-privileged audit login for the production database. It must not be a superuser, have BYPASSRLS, or be a member of a privileged role.
+2. Grant the audit login CONNECT to the production database. The audit reads PostgreSQL role/catalog and RLS policy metadata only; it does not need SELECT access to customer tables.
+3. Create a pooled connection string for that audit login, with SSL enabled.
+4. In GitHub repository Actions secrets, add PRODUCTION_AUDIT_DATABASE_URL with the audit login's pooled connection string. This avoids storing the powerful production runtime credential in GitHub.
+5. Find the username portion of the Netlify production site's DATABASE_URL. This is the runtime role to inspect.
+6. Run Actions → Production database security audit → Run workflow, enter that exact role name in runtime_role, and explicitly check confirm_production.
 
-The script issues only hard-coded PostgreSQL catalog/metadata SELECT statements inside a READ ONLY transaction. It does not read customer rows, and it refuses staging/test/dev database names. If you do not want the production runtime credential stored in GitHub, do not add the secret; we can design a separate verification path, but a separate audit role cannot prove the actual runtime role's privileges.
+The script refuses non-Neon/non-pooled URLs and database names resembling staging, test, development, or sandbox. It opens a PostgreSQL READ ONLY transaction and does not run migrations, alter roles, change policies, or read customer rows. It checks the named runtime role's direct superuser/BYPASSRLS flags and its membership in privileged roles, as well as ensuring the audit connection itself is not privileged.
 
-The script independently refuses URLs that are not credentialed pooled Neon URLs or whose database name resembles staging, test, development, or sandbox. It opens a PostgreSQL READ ONLY transaction and does not run migrations, alter roles, change policies, or read customer rows.
+If the audit login cannot read PostgreSQL role or policy metadata in your Neon configuration, the workflow will fail closed; do not grant it customer-table access to work around that without reviewing the required permissions first.
 
 ## Interpreting results
 
-- role_bypass_protection: PASS means neither the login/current role nor a role membership can bypass RLS or act as a superuser.
+- role_bypass_protection: PASS means the named production runtime role has neither superuser nor BYPASSRLS and is not a member of a privileged role; the audit login is also non-privileged.
 - protected means forced RLS and tenant-aware policies cover all SQL commands.
 - documented_exception means an intentionally cross-tenant resolver/control-plane table, with its rationale listed in the report.
 - unapproved_gap means an unapproved table/policy gap; the workflow fails.
