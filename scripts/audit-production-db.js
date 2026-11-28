@@ -5,7 +5,7 @@ import { INTENTIONAL_EXEMPTIONS } from './lib/tenant-rls-exemptions.js';
 import { isSafeProductionAuditUrl } from './lib/production-db-audit.js';
 
 const url = process.env.PRODUCTION_DATABASE_AUDIT_URL;
-if (!isSafeProductionAuditUrl(url)) {
+if (!isSafeProductionAuditUrl(url) || !/^[a-z_][a-z0-9_$-]{0,62}$/i.test(runtimeRole)) {
   console.error('Refusing to connect: PRODUCTION_DATABASE_AUDIT_URL must be a credentialed pooled Neon production URL (not staging/test/dev), with SSL enabled.');
   process.exit(1);
 }
@@ -17,29 +17,29 @@ try {
   const readOnly = await client.query("SELECT current_setting('transaction_read_only') AS read_only");
   if (readOnly.rows[0]?.read_only !== 'on') throw new Error('Could not establish a read-only transaction.');
   const roleResult = await client.query(`
-    SELECT session_user, current_user,
-      sr.rolsuper AS session_is_superuser,
-      sr.rolbypassrls AS session_bypasses_rls,
-      cr.rolsuper AS current_is_superuser,
-      cr.rolbypassrls AS current_bypasses_rls,
+    SELECT target.rolname AS runtime_role,
+      target.rolsuper AS runtime_is_superuser,
+      target.rolbypassrls AS runtime_bypasses_rls,
+      audit.rolname AS audit_connection_role,
+      audit.rolsuper AS audit_is_superuser,
+      audit.rolbypassrls AS audit_bypasses_rls,
       COALESCE((
         SELECT jsonb_agg(jsonb_build_object('role', privileged.rolname,
           'superuser', privileged.rolsuper, 'bypassrls', privileged.rolbypassrls)
           ORDER BY privileged.rolname)
         FROM pg_roles privileged
         WHERE (privileged.rolsuper OR privileged.rolbypassrls)
-          AND (pg_has_role(session_user, privileged.oid, 'MEMBER')
-            OR pg_has_role(current_user, privileged.oid, 'MEMBER'))
+          AND pg_has_role(target.rolname, privileged.oid, 'MEMBER')
       ), '[]'::jsonb) AS privileged_memberships
-    FROM pg_roles sr
-    JOIN pg_roles cr ON cr.rolname = current_user
-    WHERE sr.rolname = session_user
-  `);
+    FROM pg_roles target
+    JOIN pg_roles audit ON audit.rolname = current_user
+    WHERE target.rolname = $1
+  `, [runtimeRole]);
   const role = roleResult.rows[0];
-  if (!role) throw new Error('Could not resolve the connected PostgreSQL role.');
+  if (!role) throw new Error('The supplied production runtime role was not found in pg_roles.');
   const memberships = role.privileged_memberships || [];
-  const roleSafe = !role.session_is_superuser && !role.session_bypasses_rls
-    && !role.current_is_superuser && !role.current_bypasses_rls && memberships.length === 0;
+  const roleSafe = !role.runtime_is_superuser && !role.runtime_bypasses_rls
+    && !role.audit_is_superuser && !role.audit_bypasses_rls && memberships.length === 0;
   const tableResult = await client.query(`
     SELECT n.nspname AS schema_name, c.relname AS table_name,
       c.relrowsecurity AS rls_enabled, c.relforcerowsecurity AS rls_forced,
@@ -73,10 +73,10 @@ try {
   const exceptions = findings.filter(row => row.classification === 'documented_exception').length;
   const failed = findings.filter(row => row.classification === 'unapproved_gap');
   console.log(JSON.stringify({
-    checked_at: new Date().toISOString(), database_role: role.current_user, session_role: role.session_user,
+    checked_at: new Date().toISOString(), runtime_role: role.runtime_role, audit_connection_role: role.audit_connection_role,
     transaction_read_only: readOnly.rows[0].read_only, role_bypass_protection: roleSafe ? 'PASS' : 'FAIL',
-    session_is_superuser: role.session_is_superuser, session_bypasses_rls: role.session_bypasses_rls,
-    current_is_superuser: role.current_is_superuser, current_bypasses_rls: role.current_bypasses_rls,
+    runtime_is_superuser: role.runtime_is_superuser, runtime_bypasses_rls: role.runtime_bypasses_rls,
+    audit_is_superuser: role.audit_is_superuser, audit_bypasses_rls: role.audit_bypasses_rls,
     privileged_role_memberships: memberships, tenant_tables_checked: findings.length,
     protected: findings.length - exceptions - failed.length, documented_exceptions: exceptions,
     failed: failed.length, findings
