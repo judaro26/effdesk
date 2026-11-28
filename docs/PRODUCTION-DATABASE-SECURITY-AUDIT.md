@@ -1,6 +1,6 @@
 # Production database security audit
 
-The Production database security audit GitHub Actions workflow is manually triggered and read-only. It checks the connected role's superuser and BYPASSRLS attributes (including membership in privileged roles), then audits every public table with an org_id column for forced RLS and effective tenant policy coverage.
+The Production database security audit GitHub Actions workflow is manually triggered and read-only. It checks the named production runtime role's superuser and BYPASSRLS attributes (including membership in privileged roles), then audits every public table with an org_id column for forced RLS and effective tenant policy coverage.
 
 ## One-time setup
 
