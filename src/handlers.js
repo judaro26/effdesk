@@ -106,6 +106,15 @@ const session = async (auth, req) => { try { if (req.method !== 'GET' && req.met
 const roleIn = async (pool, userId, orgId) => (await pool.query('select role from member where "userId" = $1 and "organizationId" = $2', [userId, orgId])).rows[0]?.role || '';
 const audit = (pool, orgId, actorId, action, target, meta) => { logInfo('audit', { org: orgId, actor: actorId, action, target }); return auditWrite(pool, orgId, actorId, action, target, meta); };
 const auditWrite = (pool, orgId, actorId, action, target, meta) => withOrg(pool, orgId, c => c.query('insert into audit_log (org_id, actor_id, action, target, meta) values ($1,$2,$3,$4,$5)', [orgId, actorId, action, target || null, JSON.stringify(meta || {})]));
+// Record support entry server-side before returning any workspace data. The short
+// dedupe window avoids a separate customer audit row for every read-only API call.
+const auditSupportVisit = (pool, orgId, actor) => withOrg(pool, orgId, async c => {
+  const recent = await c.query(`select 1 from audit_log where org_id = $1 and actor_id = $2 and action = 'support.entered' and at > now() - interval '5 minutes' limit 1`, [orgId, actor.id]);
+  if (!recent.rowCount) await c.query(
+    'insert into audit_log (org_id, actor_id, action, target, meta) values ($1,$2,$3,$4,$5)',
+    [orgId, actor.id, 'support.entered', actor.email || actor.name || 'platform support', JSON.stringify({ source: 'server', mode: 'read-only' })]
+  );
+});
 
 // who am I, which organizations am I in, and what each one may do
 export async function me(req, { pool, auth, env = process.env }) {
@@ -172,7 +181,7 @@ export async function tickets(req, { pool, auth, mailer, store, env = process.en
   const s = await session(auth, req); if (!s) return json(401, { error: 'Sign in first.' });
   const b = await readJson(req, 450000); if (!b) return json(400, { error: 'That request could not be read.' });
   const orgId = String(b.orgId || ''); let role = orgId && await roleIn(pool, s.user.id, orgId), support = false;
-  // the platform owner may look in, read-only; every visit is logged for the customer (support-enter)
+  // The platform owner may look in read-only; access is logged server-side before data is returned.
   if (!role && orgId && s.user.emailVerified && platformAdmins().includes(String(s.user.email).toLowerCase())) {
     if (!SUPPORT_READ.has(String(b.action))) return json(403, { error: 'This is the read-only support view. Nothing can be changed here.', support: true });
     role = 'admin'; support = true;
@@ -180,6 +189,7 @@ export async function tickets(req, { pool, auth, mailer, store, env = process.en
   if (!role) return json(403, { error: 'You are not part of that organization.' });
   const actor = { id: s.user.id, name: s.user.name, email: s.user.email };
   annotate({ org: orgId, user: s.user.id, role, action: String(b.action || ''), support: support || undefined });
+  if (support) await auditSupportVisit(pool, orgId, { id: s.user.id, name: s.user.name, email: s.user.email });
   if (role === 'light' && !LIGHT_OK.has(String(b.action))) return json(403, { error: 'Light agents can read tickets and add internal notes. Ask an admin to make you a full agent.' });
   // the plan and the custom role are looked up side by side (each is a trip to the database)
   const isAdmin = role === 'owner' || role === 'admin', [ent, cr] = await Promise.all([getEntitlements(pool, orgId), role === 'member' && !support ? customRoleOf(pool, orgId, s.user.id) : null]), perm = permFor(String(b.action));
@@ -205,7 +215,7 @@ export async function tickets(req, { pool, auth, mailer, store, env = process.en
     if (found.rowCount) return json(403, { error: 'An admin must enable Live Chat access for you first.' });
   }
   switch (b.action) {
-    case 'support-enter': if (!support) return json(403, { error: 'Only the platform owner can do that.' }); await audit(pool, orgId, actor.id, 'support.entered', actor.email, {}); r = { ok: true }; break;
+    case 'support-enter': if (!support) return json(403, { error: 'Only the platform owner can do that.' }); r = { ok: true }; break;
     case 'support-access-get': if ((g = adminOnly())) return g; r = { ok: true, active: true, always: true, entries: await recentEntries(pool, orgId) }; break;
     case 'init': {
       const fields = planHas(ent, 'custom_fields') ? (await listFields(pool, orgId)).fields : [];
