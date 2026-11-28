@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { normalizeSqlForFingerprint, sanitizeSqlTemplate } from './staging-sql-diagnostics.js';
+import { classifyBenchmarkSql, normalizeSqlForFingerprint, sanitizeSqlTemplate } from './staging-sql-diagnostics.js';
 
 assert.equal(normalizeSqlForFingerprint(' SELECT  *\n FROM tickets '), 'SELECT * FROM tickets');
 assert.equal(
@@ -11,4 +11,10 @@ assert.equal(
   "SELECT '?', '?' FROM t"
 );
 assert.equal(sanitizeSqlTemplate('SELECT 1', 4), 'SELE… [truncated]');
+assert.equal(classifyBenchmarkSql("BEGIN; SELECT set_config('app.org_id', $1, true)"), 'transaction_setup');
+assert.equal(classifyBenchmarkSql('COMMIT'), 'transaction_control');
+assert.equal(classifyBenchmarkSql('rollback'), 'transaction_control');
+assert.equal(classifyBenchmarkSql('SAVEPOINT before_write'), 'transaction_control');
+assert.equal(classifyBenchmarkSql('select * from tickets where id = $1'), 'query');
+assert.equal(classifyBenchmarkSql('UPDATE tickets SET status = $1'), 'query');
 console.log('staging SQL diagnostic sanitization tests passed');
