@@ -55,7 +55,7 @@ jobs:
           BENCH_INSTANCE: ${{ matrix.instance }}
         run: |
           set -o pipefail
-          node scripts/bench-chat-mixed.js 2>&1 | tee "multi-instance-chat-${BENCH_INSTANCE_ID}.log"
+          node scripts/bench-chat-mixed.js 2>&1 | tee "multi-instance-chat-${BENCH_INSTANCE}.log"
 
       - name: Preserve per-instance benchmark output
         if: always()
