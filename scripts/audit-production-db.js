@@ -4,9 +4,10 @@ import { auditTenantPolicies, isTenantPredicate } from './lib/tenant-rls-audit.j
 import { INTENTIONAL_EXEMPTIONS } from './lib/tenant-rls-exemptions.js';
 import { isSafeProductionAuditUrl } from './lib/production-db-audit.js';
 
-const url = process.env.PRODUCTION_DATABASE_AUDIT_URL;
+const url = process.env.PRODUCTION_AUDIT_DATABASE_URL;
+const runtimeRole = String(process.env.PRODUCTION_RUNTIME_ROLE || '');
 if (!isSafeProductionAuditUrl(url) || !/^[a-z_][a-z0-9_$-]{0,62}$/i.test(runtimeRole)) {
-  console.error('Refusing to connect: PRODUCTION_DATABASE_AUDIT_URL must be a credentialed pooled Neon production URL (not staging/test/dev), with SSL enabled.');
+  console.error('Refusing to connect: PRODUCTION_AUDIT_DATABASE_URL must be a credentialed pooled Neon production URL and PRODUCTION_RUNTIME_ROLE must be the runtime PostgreSQL role name.');
   process.exit(1);
 }
 const pool = makePool(url);
