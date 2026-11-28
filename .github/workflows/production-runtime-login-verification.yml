@@ -1,0 +1,42 @@
+name: Production runtime database login verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: Confirm this read-only check targets the production Neon database
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-runtime-db-login-verification
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify effdesk_runtime login and least privilege
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: ${{ inputs.confirm_production == true }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Verify runtime database login (read-only)
+        env:
+          PRODUCTION_RUNTIME_DATABASE_URL: ${{ secrets.PRODUCTION_RUNTIME_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          test -n "$PRODUCTION_RUNTIME_DATABASE_URL"
+          node scripts/verify-production-runtime-login.js
