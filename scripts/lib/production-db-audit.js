@@ -1,7 +1,9 @@
 export function isSafeProductionAuditUrl(value) {
-  let url;
-  try { url = new URL(value); } catch { return false; }
-  const database = decodeURIComponent(url.pathname.replace(/^\//, ''));
+  let url, database;
+  try {
+    url = new URL(value);
+    database = decodeURIComponent(url.pathname.replace(/^\//, ''));
+  } catch { return false; }
   return ['postgres:', 'postgresql:'].includes(url.protocol)
     && url.hostname.endsWith('.neon.tech')
     && url.hostname.includes('-pooler')
