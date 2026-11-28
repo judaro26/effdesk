@@ -2,7 +2,7 @@
 // Includes an unmeasured warm-up phase and independent measured rounds to reduce cold-start/cache bias.
 // Visitor polls refresh last_visitor_seen_at (a deliberate presence heartbeat); no messages or tickets are created.
 import { createHash } from 'node:crypto';
-import { normalizeSqlForFingerprint, sanitizeSqlTemplate } from './staging-sql-diagnostics.js';
+import { classifyBenchmarkSql, normalizeSqlForFingerprint, sanitizeSqlTemplate } from './staging-sql-diagnostics.js';
 import { getPool, withOrg } from '../src/db.js';
 import { pollChat, chatToken, agentInbox } from '../src/chat.js';
 
@@ -41,7 +41,7 @@ function validateTarget(value) {
 const target=validateTarget(rawUrl);
 // Use the same singleton pool factory and SQL instrumentation as deployed application requests.
 const pool=getPool(rawUrl);
-const connectWait=[], connectionLease=[], leaseStarted=new WeakMap(), querySamples=new Map(), telemetryWrites=[], connect=pool.connect.bind(pool);
+const connectWait=[], connectionLease=[], leaseStarted=new WeakMap(), querySamples=new Map(), transactionSamples={setup:[],control:[]}, telemetryWrites=[], connect=pool.connect.bind(pool);
 function finishLease(client) {
   const started=leaseStarted.get(client);
   if(started===undefined)return;
@@ -58,11 +58,14 @@ function instrumentClient(client) {
   client.query=(...queryArgs)=>{
     const input=queryArgs[0],sql=typeof input==='string'?input:input?.text||'';
     const telemetry=/performance_(?:minute|query_minute|vitals_minute)/i.test(sql);
-    const fingerprint=telemetry?'':createHash('sha256').update(normalizeSqlForFingerprint(sql)).digest('hex').slice(0,12);
-    const sqlTemplate=telemetry?'':sanitizeSqlTemplate(sql),started=performance.now();
+    const sqlClass=telemetry?'telemetry':classifyBenchmarkSql(sql);
+    const fingerprint=telemetry||sqlClass!=='query'?'':createHash('sha256').update(normalizeSqlForFingerprint(sql)).digest('hex').slice(0,12);
+    const sqlTemplate=telemetry||sqlClass!=='query'?'':sanitizeSqlTemplate(sql),started=performance.now();
     const record=error=>{
       const elapsed=performance.now()-started;
       if(telemetry){telemetryWrites.push(elapsed);return;}
+      if(sqlClass==='transaction_setup'){transactionSamples.setup.push(elapsed);return;}
+      if(sqlClass==='transaction_control'){transactionSamples.control.push(elapsed);return;}
       let entry=querySamples.get(fingerprint);
       if(!entry){entry={durations:[],errors:0,sql_template:sqlTemplate};querySamples.set(fingerprint,entry);}
       entry.durations.push(elapsed);
@@ -166,6 +169,8 @@ try {
   connectWait.splice(0);
   connectionLease.splice(0);
   querySamples.clear();
+  transactionSamples.setup.splice(0);
+  transactionSamples.control.splice(0);
   telemetryWrites.splice(0);
   maxSamples.total=0; maxSamples.waiting=0;
   const measuredTasks=buildTasks(settings.rounds);
@@ -203,6 +208,7 @@ try {
       p50_ms:round(percentile(values,.5)),p95_ms:round(percentile(values,.95)),max_ms:round(values.at(-1))};
   }).sort((a,b)=>b.total_ms-a.total_ms).slice(0,12);
   console.log(JSON.stringify({
+    runner:{name:process.env.RUNNER_NAME||null,os:process.env.RUNNER_OS||process.platform,arch:process.env.RUNNER_ARCH||process.arch,node:process.version,job:process.env.GITHUB_JOB||null,run_id:process.env.GITHUB_RUN_ID||null,run_attempt:process.env.GITHUB_RUN_ATTEMPT||null},
     target:{host:target.host,database:target.dbName},
     workload:'mixed visitor polls and agent inbox refreshes; visitor polls update last_visitor_seen_at at most once per 15 seconds',
     profile,benchmark_instance:benchInstance,distinct_fixture_slot:benchInstance,workspaces:targets.length,concurrency:settings.concurrency,
@@ -211,6 +217,7 @@ try {
     pool:{max:pool.options.max,max_total_sampled:maxSamples.total,max_waiting_sampled:maxSamples.waiting,connection_acquire_ms:sortedStats(connectWait),connection_lease_ms:sortedStats(connectionLease)},
     scenarios:aggregateScenarios,
     rounds:measuredRounds,
+    transaction_round_trips:{setup:sortedStats(transactionSamples.setup),control:sortedStats(transactionSamples.control)},
     performance_sql_telemetry:{sample_rate:Number(process.env.PERFORMANCE_SQL_SAMPLE_RATE??0.03),writes:telemetryWrites.length,...sortedStats(telemetryWrites)},
     top_query_fingerprints:queryDiagnostics
   },null,2));
