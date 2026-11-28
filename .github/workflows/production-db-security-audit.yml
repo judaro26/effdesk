@@ -32,8 +32,8 @@ jobs:
         run: npm ci
       - name: Audit production database role and tenant RLS (read-only transaction)
         env:
-          PRODUCTION_DATABASE_AUDIT_URL: ${{ secrets.PRODUCTION_DATABASE_AUDIT_URL }}
+          PRODUCTION_RUNTIME_DATABASE_URL: ${{ secrets.PRODUCTION_RUNTIME_DATABASE_URL }}
         run: |
           set -euo pipefail
-          test -n "$PRODUCTION_DATABASE_AUDIT_URL"
+          test -n "$PRODUCTION_RUNTIME_DATABASE_URL"
           node scripts/audit-production-db.js
