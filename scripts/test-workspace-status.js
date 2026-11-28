@@ -30,6 +30,21 @@ await grantLicense(pool, { orgId: acme.id, actorEmail: 'owner@effdesk.test', not
 const A = async (who, action, extra = {}) => { const r = await tickets(new Request('http://x/api/tickets', { method: 'POST', headers: { 'content-type': 'application/json', cookie: who.cookie }, body: JSON.stringify({ orgId: acme.id, action, ...extra }) }), { pool, auth, mailer, env: ENV }); return { status: r.status, body: await r.json() }; };
 
 const P = async (path) => helpCenter(new Request('https://x.test' + path), { pool, auth, mailer, env: ENV });
+
+// Public browser telemetry must be treated as untrusted input. Credentials,
+// email addresses, and URL query strings must not reach the database or alerts.
+const report = await clientLog(new Request('https://x.test/api/client-log', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', 'x-nf-client-connection-ip': '203.0.113.42' },
+  body: JSON.stringify({
+    message: 'Request failed for alice@example.test with Bearer abcdefghijklmnop https://api.example.test/request?token=topsecret&email=alice@example.test api_key=anothersecret',
+    stack: 'Error at https://app.example.test/js/desk.js?session=private-session:12:3',
+    page: 'https://app.example.test/agent/alice@example.test/tickets?token=page-secret'
+  })
+}), { pool, mailer, env: ENV });
+const browserReport = (await pool.query("select message, stack, path from error_events where source = 'browser' order by id desc limit 1")).rows[0];
+check('public browser error telemetry redacts email addresses, bearer/API credentials and URL query strings before persistence', report.status === 200 && !!browserReport && browserReport.message.includes('[email]') && browserReport.message.includes('Bearer [redacted]') && !/alice@example\.test|topsecret|anothersecret|page-secret|private-session/.test(JSON.stringify(browserReport)) && browserReport.stack.includes('/js/desk.js') && browserReport.path.includes('[email]'));
+
 const bob = await signUp('bob@other.test', 'Bob'); const other = await auth.api.createOrganization({ body: { name: 'Other Co', slug: 'otherco' }, headers: bob.headers });
 await grantLicense(pool, { orgId: other.id, actorEmail: 'owner@effdesk.test', note: 'test' });
 const B = async (who, org, action, extra = {}) => { const r = await tickets(new Request('http://x/api/tickets', { method: 'POST', headers: { 'content-type': 'application/json', cookie: who.cookie }, body: JSON.stringify({ orgId: org.id, action, ...extra }) }), { pool, auth, mailer, env: ENV }); return { status: r.status, body: await r.json() }; };
