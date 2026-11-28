@@ -13,8 +13,8 @@ check('counts, flags and safe error diagnostics stay', sc.ok === true && sc.nest
 const privateError = new Error('failed to process customer a.person@example.com token=super-secret-value query="private customer note content"');
 privateError.code = 'E_PRIVATE';
 const privateScrubbed = scrub({ error: privateError });
-check('error messages and stacks redact emails, credentials and quoted user content', !/a\\.person@example\\.com|super-secret-value|private customer note content/.test(JSON.stringify(privateScrubbed)) && /failed to process customer/.test(privateScrubbed.error.message) && privateScrubbed.error.code === 'E_PRIVATE');
-check('free-form log strings redact common PII and credentials', !/a\\.person@example\\.com|Bearer abc-secret|token=raw-secret/.test(JSON.stringify(scrub({ diagnostic: 'request from a.person@example.com Bearer abc-secret https://example.test/?token=raw-secret' }))));
+check('error messages and stacks redact emails, credentials and quoted user content', !/a\.person@example\.com|super-secret-value|private customer note content/.test(JSON.stringify(privateScrubbed)) && /failed to process customer/.test(privateScrubbed.error.message) && privateScrubbed.error.code === 'E_PRIVATE');
+check('free-form log strings redact common PII and credentials', !/a\.person@example\.com|Bearer abc-secret|token=raw-secret/.test(JSON.stringify(scrub({ diagnostic: 'request from a.person@example.com Bearer abc-secret https://example.test/?token=raw-secret' }))));
 // with no drain configured the line only goes to the function log
 ENV = {}; let res = await logged('tickets', async () => { annotate({ org: 'o1', user: 'u1', action: 'list', email: 'x@y.co' }); return new Response('{}', { status: 200 }); })(req());
 const line = JSON.parse(printed.find(l => /"event":"request"/.test(l)));
@@ -47,7 +47,7 @@ check('ordinary database constraint errors remain server errors, not retryable o
 sent.length = 0; await logged('x', async () => { console.warn('csat error: boom'); log('info', 'email', { ok: true, to_domain: 'example.com' }); return new Response('ok'); })(req('/c'));
 check('console warnings and extra events join the same request', sent[0].lines.some(l => l.event === 'console' && /csat error/.test(l.message_text)) && sent[0].lines.some(l => l.event === 'email' && l.to_domain === 'example.com') && new Set(sent[0].lines.map(l => l.request_id)).size === 1);
 sent.length = 0; await logged('x', async () => { console.error('failed customer lookup a.person@example.com token=raw-console-secret "private ticket body contents"'); return new Response('ok'); })(req('/private'));
-check('captured console errors redact PII, credentials and quoted customer text', !/a\\.person@example\\.com|raw-console-secret|private ticket body contents/.test(JSON.stringify(sent[0].lines)) && sent[0].lines.some(l => l.event === 'console' && /failed customer lookup/.test(l.message_text)));
+check('captured console errors redact PII, credentials and quoted customer text', !/a\.person@example\.com|raw-console-secret|private ticket body contents/.test(JSON.stringify(sent[0].lines)) && sent[0].lines.some(l => l.event === 'console' && /failed customer lookup/.test(l.message_text)));
 // a broken drain never breaks the request
 fail = true; res = await logged('x', async () => new Response('fine', { status: 200 }))(req('/d')); check('a log service that is down changes nothing for the visitor', res.status === 200 && await res.text() === 'fine'); fail = false;
 let waited = null; await logged('x', async () => new Response('ok'))(req('/e'), { waitUntil: p => { waited = p; } }); check('on Netlify the sending happens after the answer (waitUntil)', waited && typeof waited.then === 'function'); await waited;
