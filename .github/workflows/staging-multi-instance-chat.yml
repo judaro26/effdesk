@@ -52,7 +52,7 @@ jobs:
           STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
           STAGING_ORG_IDS: ${{ vars.STAGING_ORG_IDS }}
           STAGING_BENCH_PROFILE: smoke
-          BENCH_INSTANCE_ID: ${{ matrix.instance }}
+          BENCH_INSTANCE: ${{ matrix.instance }}
         run: |
           set -o pipefail
           node scripts/bench-chat-mixed.js 2>&1 | tee "multi-instance-chat-${BENCH_INSTANCE_ID}.log"
