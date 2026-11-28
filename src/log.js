@@ -25,7 +25,7 @@ export function scrub(v, depth = 0) {
   if (v == null || typeof v === 'number' || typeof v === 'boolean') return v;
   if (typeof v === 'string') return scrubText(v);
   if (v instanceof Error) {
-    const out = { name: scrubText(v.name || 'Error'), message: scrubText(v.message || ''), stack: String(v.stack || '').split('\\n').slice(0, 6).map(scrubText).join('\\n') };
+    const out = { name: scrubText(v.name || 'Error'), message: scrubText(v.message || ''), stack: String(v.stack || '').split('\n').slice(0, 6).map(scrubText).join('\n') };
     if (v.code != null && /^[A-Z0-9_-]{1,32}$/i.test(String(v.code))) out.code = String(v.code);
     return out;
   }
