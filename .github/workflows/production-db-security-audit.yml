@@ -1,0 +1,39 @@
+name: Production database security audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: Confirm this read-only audit targets the production database
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-db-security-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Verify production runtime role and tenant RLS
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: ${{ inputs.confirm_production == true }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Audit production database role and tenant RLS (read-only transaction)
+        env:
+          PRODUCTION_DATABASE_AUDIT_URL: ${{ secrets.PRODUCTION_DATABASE_AUDIT_URL }}
+        run: |
+          set -euo pipefail
+          test -n "$PRODUCTION_DATABASE_AUDIT_URL"
+          node scripts/audit-production-db.js
