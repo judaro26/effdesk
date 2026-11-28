@@ -8,14 +8,31 @@ import crypto from 'node:crypto';
 const store = new AsyncLocalStorage();
 const SECRET_KEY = /pass|token|secret|authorization|cookie|body|text|email|subject|message|credential|key$|signature/i;
 const SAFE_KEYS = new Set(['messages', 'message_id', 'email_kind', 'email_ok']);          // names that look sensitive but are counts, ids or flags
+// Free-form diagnostics can contain customer data even when their field name looks harmless.
+// Redact common identifiers/secrets and quoted values before they reach any log sink.
+function scrubText(value) {
+  return String(value)
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[email]')
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [removed]')
+    .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, '[token]')
+    .replace(/([?&](?:token|key|secret|code|auth|signature|password)=)[^&#\s]*/gi, '$1[removed]')
+    .replace(/\b(password|passwd|token|secret|api[_-]?key|authorization|cookie|session|email|phone)\s*([:=])\s*([^\s,;]+)/gi, '$1$2[removed]')
+    .replace(/(['"])(?:(?!\1).){8,}?\1/g, '[quoted value]')
+    .replace(/\b(?:[A-F0-9]{32,}|[A-Za-z0-9_-]{40,})\b/gi, '[opaque value]')
+    .slice(0, 300);
+}
 export function scrub(v, depth = 0) {
   if (v == null || typeof v === 'number' || typeof v === 'boolean') return v;
-  if (typeof v === 'string') return v.length > 300 ? v.slice(0, 300) + '…' : v;
-  if (v instanceof Error) return { name: v.name, message: String(v.message).slice(0, 300), stack: String(v.stack || '').split('\n').slice(0, 6).join('\n') };
+  if (typeof v === 'string') return scrubText(v);
+  if (v instanceof Error) {
+    const out = { name: scrubText(v.name || 'Error'), message: scrubText(v.message || ''), stack: String(v.stack || '').split('\n').slice(0, 6).map(scrubText).join('\n') };
+    if (v.code != null && /^[A-Z0-9_-]{1,32}$/i.test(String(v.code))) out.code = String(v.code);
+    return out;
+  }
   if (depth > 3) return '[deep]';
   if (Array.isArray(v)) return v.slice(0, 20).map(x => scrub(x, depth + 1));
   if (typeof v === 'object') { const o = {}; for (const [k, x] of Object.entries(v).slice(0, 40)) o[k] = SECRET_KEY.test(k) && !SAFE_KEYS.has(k) ? '[removed]' : scrub(x, depth + 1); return o; }
-  return String(v).slice(0, 100);
+  return scrubText(String(v)).slice(0, 100);
 }
 const base = (env = process.env) => ({ service: 'effdesk', deploy: String(env.DEPLOY_ID || env.COMMIT_REF || '').slice(0, 12) || undefined, ctx: env.CONTEXT || undefined });
 export const currentRequest = () => { const s = store.getStore(); return s ? { fn: s.fn, org: s.meta.org } : null; };
@@ -91,5 +108,5 @@ export function logged(name, handler) {
 let patched = false;
 export function captureConsole() {
   if (patched) return; patched = true;
-  for (const lvl of ['warn', 'error']) { const orig = console[lvl].bind(console); console[lvl] = (...a) => { orig(...a); const s = store.getStore(); if (s && !(typeof a[0] === 'string' && a[0].startsWith('{"_time"'))) { const line = { _time: new Date(sinks.now()).toISOString(), level: lvl, event: 'console', message_text: a.map(x => typeof x === 'string' ? x : x instanceof Error ? x.message : JSON.stringify(scrub(x))).join(' ').slice(0, 300), ...base(sinks.env()), request_id: s.id, fn: s.fn }; if (lvl === 'error' && !/^\(node:\d+\) \w*Warning/.test(line.message_text)) s.errs.push(line); s.lines.push(line); } }; }
+  for (const lvl of ['warn', 'error']) { const orig = console[lvl].bind(console); console[lvl] = (...a) => { orig(...a); const s = store.getStore(); if (s && !(typeof a[0] === 'string' && a[0].startsWith('{"_time"'))) { const line = { _time: new Date(sinks.now()).toISOString(), level: lvl, event: 'console', message_text: scrubText(a.map(x => typeof x === 'string' ? x : x instanceof Error ? x.message : JSON.stringify(scrub(x))).join(' ')), ...base(sinks.env()), request_id: s.id, fn: s.fn }; if (lvl === 'error' && !/^\(node:\d+\) \w*Warning/.test(line.message_text)) s.errs.push(line); s.lines.push(line); } }; }
 }
