@@ -99,6 +99,9 @@ jobs:
         run: timeout --signal=TERM --kill-after=10s 180s node scripts/test-desk.js
 
 
+      - name: Test platform support access auditing and read-only authorization
+        run: node scripts/test-support.js
+
       - name: Test custom-role authorization
         run: node scripts/test-roles.js
 
