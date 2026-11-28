@@ -94,6 +94,25 @@ try {
         format('%I.%I', schemaname, tablename), 'DELETE'))::int AS delete_count
     FROM pg_tables
     WHERE schemaname = 'public'
+      AND tablename <> 'schema_migrations'
+  `);
+
+  const migrationTablePrivilegeResult = await client.query(`
+    SELECT EXISTS (
+      SELECT 1
+      FROM pg_tables t
+      WHERE t.schemaname = 'public'
+        AND t.tablename = 'schema_migrations'
+        AND (
+          has_table_privilege(current_user, 'public.schema_migrations', 'SELECT')
+          OR has_table_privilege(current_user, 'public.schema_migrations', 'INSERT')
+          OR has_table_privilege(current_user, 'public.schema_migrations', 'UPDATE')
+          OR has_table_privilege(current_user, 'public.schema_migrations', 'DELETE')
+          OR has_table_privilege(current_user, 'public.schema_migrations', 'TRUNCATE')
+          OR has_table_privilege(current_user, 'public.schema_migrations', 'REFERENCES')
+          OR has_table_privilege(current_user, 'public.schema_migrations', 'TRIGGER')
+        )
+    ) AS has_runtime_access
   `);
 
   const identitySafe = identity.current_user === expectedRole
@@ -114,6 +133,7 @@ try {
   const tablesAccessible = Number(privileges.table_count) > 0
     && ['select_count', 'insert_count', 'update_count', 'delete_count']
       .every(key => Number(privileges[key]) === Number(privileges.table_count));
+  const migrationTableHasRuntimeAccess = migrationTablePrivilegeResult.rows[0].has_runtime_access;
 
   const report = {
     identity,
@@ -122,13 +142,15 @@ try {
     schema,
     tables_owned_by_runtime_role: owned.tables_owned,
     public_table_privileges: privileges,
+    schema_migrations_runtime_access: migrationTableHasRuntimeAccess,
     checks: {
       expected_login_and_database: identitySafe,
       no_direct_role_memberships: membershipResult.rows.length === 0,
       no_inherited_privileged_memberships: inheritedPrivilegedResult.rows.length === 0,
       schema_usage_without_create: schema.can_use_schema && !schema.can_create_objects,
       runtime_owns_no_public_tables: Number(owned.tables_owned) === 0,
-      crud_grants_cover_all_public_tables: tablesAccessible
+      schema_migrations_not_accessible_to_runtime: !migrationTableHasRuntimeAccess,
+      crud_grants_cover_all_application_tables: tablesAccessible
     }
   };
 
