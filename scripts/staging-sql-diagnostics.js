@@ -19,3 +19,11 @@ export function sanitizeSqlTemplate(sql, maxLength = 700) {
   if (value.length > maxLength) return `${value.slice(0, maxLength)}… [truncated]`;
   return value;
 }
+
+// Keep transaction round trips visible without misreporting COMMIT/ROLLBACK as slow SQL.
+export function classifyBenchmarkSql(sql) {
+  const value = String(sql || '').trim();
+  if (/^begin\s*;\s*select\s+set_config\s*\(/i.test(value)) return 'transaction_setup';
+  if (/^(begin|commit|rollback|savepoint|release)\b/i.test(value)) return 'transaction_control';
+  return 'query';
+}
