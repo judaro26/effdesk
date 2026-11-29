@@ -123,6 +123,7 @@ jobs:
           STAGING_BENCH_PROFILE: ${{ inputs.profile }}
           # Match Netlify's production entitlement cache for representative chat timings.
           ENT_CACHE_MS: '10000'
+          PERFORMANCE_ENTITLEMENT_CACHE_SAMPLE_RATE: '1'
         run: node scripts/bench-chat-mixed.js
 
   multi-instance-chat:
@@ -182,6 +183,8 @@ jobs:
           PERFORMANCE_REQUEST_LIFECYCLE_SAMPLE_RATE: '1'
           # Split visitor poll's public workspace lookup, token check, and tenant transaction.
           PERFORMANCE_CHAT_POLL_STAGE_SAMPLE_RATE: '1'
+          # Measure entitlement cache hits, misses, DB read time, and invalidations in staging only.
+          PERFORMANCE_ENTITLEMENT_CACHE_SAMPLE_RATE: '1'
         run: |
           echo "Starting independent benchmark instance $BENCH_INSTANCE with concurrency 10"
           node scripts/bench-chat-mixed.js
