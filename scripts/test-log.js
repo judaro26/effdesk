@@ -1,6 +1,6 @@
 // scripts/test-log.js: LOGGING: one line per request, nothing private in it, sent to Axiom (and any other drain) without ever slowing or breaking a request.
 import { check, done } from './lib/check.js';
-import { logged, log, annotate, scrub, ship, sinks, captureConsole } from '../src/log.js';
+import { logged, log, annotate, scrub, ship, sinks, captureConsole, recordRequestDbActivity, requestLifecycleTiming } from '../src/log.js';
 const sent = []; let fail = false, ENV = {}; const realLog = console.log, realWarn = console.warn, realErr = console.error; let printed = [];
 console.log = (...a) => { printed.push(a.join(' ')); }; console.warn = (...a) => { printed.push(a.join(' ')); }; console.error = (...a) => { printed.push(a.join(' ')); };
 sinks.fetch = async (url, init) => { if (fail) throw new Error('down'); sent.push({ url, init, lines: JSON.parse(init.body) }); return { ok: true }; };
@@ -52,6 +52,20 @@ check('captured console errors redact PII, credentials and quoted customer text'
 fail = true; res = await logged('x', async () => new Response('fine', { status: 200 }))(req('/d')); check('a log service that is down changes nothing for the visitor', res.status === 200 && await res.text() === 'fine'); fail = false;
 let waited = null; await logged('x', async () => new Response('ok'))(req('/e'), { waitUntil: p => { waited = p; } }); check('on Netlify the sending happens after the answer (waitUntil)', waited && typeof waited.then === 'function'); await waited;
 res = await logged('cron', async () => undefined)(req('/cron', 'GET')); check('a scheduled function that returns nothing is fine', res.status === 200);
+
+const lifecycle = requestLifecycleTiming({ path: '/api/chat/poll', handler_ms: 125, status: 200, db: { transactions: 2, transaction_ms: 80, acquire_ms: 12, sql_queries: 5, sql_ms: 34 } });
+check('request lifecycle timing separates handler, transaction, acquisition, SQL and outside-transaction time', lifecycle.path === '/api/chat/poll' && lifecycle.handler_ms === 125 && lifecycle.db_transactions === 2 && lifecycle.db_transaction_ms === 80 && lifecycle.db_acquire_ms === 12 && lifecycle.db_sql_queries === 5 && lifecycle.db_sql_ms === 34 && lifecycle.outside_db_ms === 45 && lifecycle.status === 200);
+check('request lifecycle timing exposes only aggregate fields', Object.keys(lifecycle).sort().join(',') === 'db_acquire_ms,db_sql_ms,db_sql_queries,db_transaction_ms,db_transactions,handler_ms,outside_db_ms,path,status');
+ENV = { AXIOM_TOKEN: 'x', AXIOM_DATASET: 'd', PERFORMANCE_REQUEST_LIFECYCLE_SAMPLE_RATE: '1' }; sent.length = 0;
+await logged('chat', async () => {
+  recordRequestDbActivity('transaction', { ms: 40, acquire_ms: 8 });
+  recordRequestDbActivity('sql', { ms: 15 });
+  return new Response('ok');
+})(req('/api/chat/poll'));
+const lifecycleLines = sent[0] && sent[0].lines || [];
+const lifecycleLine = lifecycleLines.find(l => l.event === 'request_lifecycle_timing');
+check('sampled request lifecycle log includes aggregate DB activity without identifiers or SQL text', lifecycleLine && lifecycleLine.fn === 'chat' && lifecycleLine.handler_ms >= 0 && lifecycleLine.db_transactions === 1 && lifecycleLine.db_transaction_ms === 40 && lifecycleLine.db_acquire_ms === 8 && lifecycleLine.db_sql_queries === 1 && lifecycleLine.db_sql_ms === 15 && lifecycleLine.outside_db_ms >= 0 && !/org|user|sql_text|query_text|email|message/i.test(Object.keys(lifecycleLine).join(' ')));
+
 // outside a request
 sent.length = 0; log('info', 'startup', { n: 1 }); await new Promise(r => setTimeout(r, 20)); check('a line outside any request is still sent', sent.length === 1 && sent[0].lines[0].event === 'startup');
 { let got = []; sinks.onError = e => got.push(e); const w = logged('warnfn', async () => { console.error("(node:10) Warning: SECURITY WARNING: The SSL modes 'prefer', 'require'"); return new Response('ok'); }); await w(new Request('http://x/api/w'), {}); check('a Node warning printed to the error stream is logged but is not tracked as an error', got.length === 0); const e2 = logged('errfn', async () => { console.error('real trouble'); return new Response('ok'); }); await e2(new Request('http://x/api/e'), {}); check('a real console error still is', got.length === 1); sinks.onError = null; }

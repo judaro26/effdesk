@@ -36,6 +36,40 @@ export function scrub(v, depth = 0) {
 }
 const base = (env = process.env) => ({ service: 'effdesk', deploy: String(env.DEPLOY_ID || env.COMMIT_REF || '').slice(0, 12) || undefined, ctx: env.CONTEXT || undefined });
 export const currentRequest = () => { const s = store.getStore(); return s ? { fn: s.fn, org: s.meta.org } : null; };
+// Aggregate only durations and counts inside the current request; never retain SQL text or identifiers.
+export function recordRequestDbActivity(kind, sample = {}) {
+  const s = store.getStore(); if (!s) return;
+  const ms = Math.max(0, Number(sample.ms) || 0);
+  if (kind === 'transaction') {
+    s.db.transactions += 1;
+    s.db.transaction_ms += ms;
+    s.db.acquire_ms += Math.max(0, Number(sample.acquire_ms) || 0);
+  } else if (kind === 'sql') {
+    s.db.sql_queries += 1;
+    s.db.sql_ms += ms;
+  }
+}
+export function requestLifecycleTiming(sample) {
+  const db = sample.db || {};
+  const handlerMs = Math.max(0, Number(sample.handler_ms) || 0);
+  const transactionMs = Math.max(0, Number(db.transaction_ms) || 0);
+  return {
+    path: String(sample.path || '/').split('?')[0].replace(/\/(\d+)(?=\/|$)/g, '/:id').slice(0, 180) || '/',
+    handler_ms: Math.round(handlerMs * 100) / 100,
+    db_transactions: Math.max(0, Number(db.transactions) || 0),
+    db_transaction_ms: Math.round(transactionMs * 100) / 100,
+    db_acquire_ms: Math.round(Math.max(0, Number(db.acquire_ms) || 0) * 100) / 100,
+    db_sql_queries: Math.max(0, Number(db.sql_queries) || 0),
+    db_sql_ms: Math.round(Math.max(0, Number(db.sql_ms) || 0) * 100) / 100,
+    outside_db_ms: Math.round(Math.max(0, handlerMs - transactionMs) * 100) / 100,
+    status: Number(sample.status) || 0
+  };
+}
+const shouldSampleRequestLifecycle = (env = sinks.env()) => {
+  const raw = Number(env.PERFORMANCE_REQUEST_LIFECYCLE_SAMPLE_RATE ?? 0);
+  const rate = Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : 0;
+  return rate > 0 && Math.random() < rate;
+};
 export const sinks = { fetch: (...a) => fetch(...a), env: () => process.env, now: () => Date.now(), onError: null, onRequest: null };   // hooks are installed by context.js; telemetry must never affect a visitor response
 
 // one line: goes to the request's buffer (sent when the request ends) or, outside a request, straight out
@@ -86,7 +120,7 @@ export function isRetryableDatabaseError(error) {
 // wrap a function handler: one request line, errors become a clean 500 with a request id, shipping happens after the answer
 export function logged(name, handler) {
   return async (req, nctx) => {
-    const id = crypto.randomUUID().slice(0, 12), t0 = sinks.now(), s = { id, fn: name, lines: [], errs: [], meta: {} }, url = (() => { try { return new URL(req.url); } catch { return { pathname: '' }; } })();
+    const id = crypto.randomUUID().slice(0, 12), t0 = sinks.now(), s = { id, fn: name, lines: [], errs: [], meta: {}, db: { transactions: 0, transaction_ms: 0, acquire_ms: 0, sql_queries: 0, sql_ms: 0 } }, url = (() => { try { return new URL(req.url); } catch { return { pathname: '' }; } })();
     let res;
     await store.run(s, async () => {
       try { res = await handler(req, nctx); }
@@ -94,6 +128,7 @@ export function logged(name, handler) {
       res = res || new Response(null, { status: 200 });
       const status = res.status;
       log(status >= 500 && status !== 503 ? 'error' : status >= 400 ? 'warn' : 'info', 'request', { method: req.method, path: url.pathname, status, ms: sinks.now() - t0, ...s.meta, ref: (() => { try { return new URL(req.headers.get('referer') || '').host || undefined; } catch { return undefined; } })(), country: req.headers.get('x-country') || undefined });
+      if (shouldSampleRequestLifecycle(sinks.env())) info('request_lifecycle_timing', requestLifecycleTiming({ path: url.pathname, handler_ms: sinks.now() - t0, status, db: s.db }));
     });
     try { res.headers.set('x-request-id', id); } catch { /* an immutable response keeps its headers */ }
     const metricHook = sinks.onRequest;

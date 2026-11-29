@@ -2,7 +2,7 @@
 import pg from 'pg';
 import { performance } from 'node:perf_hooks';
 import { recordSqlQuery } from './performance.js';
-import { currentRequest, info } from './log.js';
+import { currentRequest, info, recordRequestDbActivity } from './log.js';
 import { shouldSampleDbTransaction, dbTransactionTiming } from './db-timing.js';
 let pool = null;
 // pg treats sslmode=require/prefer/verify-ca as verify-full and prints a security warning about it; say verify-full so the behaviour is explicit and the warning goes away
@@ -30,7 +30,9 @@ function instrumentClient(client, pool) {
     const started = Date.now(), ctx = currentRequest() || {};
     const callbackIndex = args.findIndex(x => typeof x === 'function');
     const finish = error => {
-      void recordSqlQuery(pool, { sql, ms: Date.now() - started, error: !!error, fn: ctx.fn, org: ctx.org, at: Date.now() }).catch(() => null);
+      const ms = Date.now() - started;
+      recordRequestDbActivity('sql', { ms });
+      void recordSqlQuery(pool, { sql, ms, error: !!error, fn: ctx.fn, org: ctx.org, at: Date.now() }).catch(() => null);
     };
     if (callbackIndex >= 0) {
       const cb = args[callbackIndex];
@@ -134,5 +136,6 @@ export async function withOrg(pool, orgId, fn) {
     c.release(destroyConnection || undefined);
     releaseMs = performance.now() - releaseStarted;
     recordTransactionTiming({ acquire_ms: Math.round(acquireMs * 100) / 100, tenant_setup_ms: Math.round(setupMs * 100) / 100, application_work_ms: Math.round(workMs * 100) / 100, commit_ms: Math.round(commitMs * 100) / 100, release_ms: Math.round(releaseMs * 100) / 100, total_ms: Math.round((performance.now() - totalStarted) * 100) / 100, outcome });
+    recordRequestDbActivity('transaction', { ms: performance.now() - totalStarted, acquire_ms: acquireMs });
   }
 }
