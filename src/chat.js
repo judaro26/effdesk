@@ -13,6 +13,7 @@ import { autoAssignChat } from './routing.js';
 import { enqueueJob } from './jobs.js';
 import { DEFAULT_CHAT_HOURS, validateChatHours, chatHoursStatus } from './chat-hours.js';
 import { warn as logWarn, error as logError, info as logInfo } from './log.js';
+import { createSingleFlightTtlCache } from './single-flight-cache.js';
 
 const clean = (v, max) => String(v == null ? '' : v).replace(/\u0000/g, '').trim().slice(0, max);
 const safePageUrl = value => { try { const u = new URL(clean(value,2048)); if (!['http:','https:'].includes(u.protocol) || u.username || u.password) return null; u.search=''; u.hash=''; return u.href.slice(0,2048); } catch { return null; } };
@@ -67,7 +68,6 @@ async function orgOf(pool, slug) { return (await pool.query('select id, name, sl
 // Public widget configuration changes infrequently. A short per-instance cache avoids
 // repeating organization, entitlement, and settings reads on every visitor poll. Concurrent
 // cold requests for the same workspace share one lookup rather than stampeding the database.
-import { createSingleFlightTtlCache } from './single-flight-cache.js';
 const LIVE_ORG_CACHE_MS = 5000;
 const liveOrgCaches = new Map();
 function cacheForPool(pool) {
@@ -442,7 +442,7 @@ export async function pollChat(pool,env,slug,number,token,after){
     number=Number(number)||0;
     const tokenStarted=performance.now();
     const validToken=tokenOk(env,x.org.id,number,token);
-    stages.signature_check_ms=Math.max(0,performance.now()-tokenStarted);
+    stages.hmac_check_ms=Math.max(0,performance.now()-tokenStarted);
     if(!validToken){outcome='invalid_token';return fail('This chat is not yours.',403);}
     const transactionStarted=performance.now();
     const result=await withOrg(pool,x.org.id,async c=>{
