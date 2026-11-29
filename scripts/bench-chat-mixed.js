@@ -49,6 +49,9 @@ const transactionStageSamples=Object.fromEntries(transactionStageFields.map(fiel
 const transactionOutcomes={success:0,error:0};
 const requestLifecycleFields=['handler_ms','db_transactions','db_transaction_ms','db_acquire_ms','db_sql_queries','db_sql_ms','outside_db_ms'];
 const requestLifecycleSamples={benchmark_visitor_poll:Object.fromEntries(requestLifecycleFields.map(field=>[field,[]])),benchmark_agent_inbox:Object.fromEntries(requestLifecycleFields.map(field=>[field,[]]))};
+const chatPollStageFields=['live_org_ms','cache_hit','org_lookup_ms','entitlement_lookup_ms','settings_lookup_ms','token_validation_ms','tenant_transaction_ms','total_ms'];
+const chatPollStageSamples=Object.fromEntries(chatPollStageFields.filter(field=>field!=='cache_hit').map(field=>[field,[]]));
+const chatPollCache={hit:0,miss:0};
 const originalConsoleLog=console.log.bind(console);
 console.log=(...args)=>{
   if(typeof args[0]==='string'){
@@ -60,6 +63,10 @@ console.log=(...args)=>{
       }
       if(event?.event==='request_lifecycle_timing' && requestLifecycleSamples[event.fn]){
         for(const field of requestLifecycleFields){const value=Number(event[field]);if(Number.isFinite(value))requestLifecycleSamples[event.fn][field].push(value);}
+      }
+      if(event?.event==='chat_poll_stage_timing'){
+        if(event.cache_hit===true)chatPollCache.hit++;else if(event.cache_hit===false)chatPollCache.miss++;
+        for(const field of Object.keys(chatPollStageSamples)){const value=Number(event[field]);if(Number.isFinite(value))chatPollStageSamples[field].push(value);}
       }
     }catch{}
   }
@@ -265,6 +272,8 @@ try {
   telemetryWrites.splice(0);
   for(const values of Object.values(transactionStageSamples))values.splice(0);
   for(const fields of Object.values(requestLifecycleSamples))for(const values of Object.values(fields))values.splice(0);
+  for(const values of Object.values(chatPollStageSamples))values.splice(0);
+  chatPollCache.hit=0;chatPollCache.miss=0;
   transactionOutcomes.success=0; transactionOutcomes.error=0;
   maxSamples.total=0; maxSamples.waiting=0;
   const measuredTasks=buildTasks(settings.rounds);
@@ -320,6 +329,7 @@ try {
     transaction_round_trips:{setup:sortedStats(transactionSamples.setup),control:sortedStats(transactionSamples.control)},
     transaction_stages:{sample_rate:Number(process.env.PERFORMANCE_DB_TRANSACTION_SAMPLE_RATE??0.03),outcomes:transactionOutcomes,...Object.fromEntries(transactionStageFields.map(field=>[field,sortedStats(transactionStageSamples[field])]))},
     request_lifecycle:{sample_rate:Number(process.env.PERFORMANCE_REQUEST_LIFECYCLE_SAMPLE_RATE??0),scenarios:Object.fromEntries(Object.entries(requestLifecycleSamples).map(([name,fields])=>[name,Object.fromEntries(Object.entries(fields).map(([field,values])=>[field,sortedStats(values)]))]))},
+    chat_poll_stages:{sample_rate:Number(process.env.PERFORMANCE_CHAT_POLL_STAGE_SAMPLE_RATE??0),cache:chatPollCache,stages:Object.fromEntries(Object.entries(chatPollStageSamples).map(([field,values])=>[field,sortedStats(values)]))},
     performance_sql_telemetry:{sample_rate:Number(process.env.PERFORMANCE_SQL_SAMPLE_RATE??0.03),writes:telemetryWrites.length,...sortedStats(telemetryWrites)},
     top_query_fingerprints:queryDiagnostics
   },null,2));
