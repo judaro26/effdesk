@@ -88,12 +88,13 @@ export async function withOrg(pool, orgId, fn) {
     setupMs = performance.now() - setupStarted;
     transactionStarted = true;
     const workStarted = performance.now();
-    const result = await fn(c);
-    workMs = performance.now() - workStarted;
+    let result;
+    try { result = await fn(c); }
+    finally { workMs = performance.now() - workStarted; }
     try {
       const commitStarted = performance.now();
-      await c.query('commit');
-      commitMs = performance.now() - commitStarted;
+      try { await c.query('commit'); }
+      finally { commitMs = performance.now() - commitStarted; }
     } catch (error) {
       // A failed COMMIT has an ambiguous server-side outcome. Never return this
       // client to the pool, even if a subsequent rollback appears to succeed.
