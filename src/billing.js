@@ -41,9 +41,9 @@ export const dropEntitlements = orgId => {
   for (const listener of invalidationListeners) listener(orgId || null);
 };
 export async function getEntitlements(db, orgId) {
-  const ttl = ENT_MS(), hit = ttl && entCache.get(orgId);
-  if (hit && Date.now() - hit.at < ttl) {
-    entitlementCacheDiagnostic({ action: 'lookup', outcome: 'hit', ttl_ms: ttl, read_ms: 0 });
+  const ttl = ENT_MS(), hit = ttl && entCache.get(orgId), lookupAt = Date.now();
+  if (hit && lookupAt - hit.at < ttl) {
+    entitlementCacheDiagnostic({ action: 'lookup', outcome: 'hit', ttl_ms: ttl, age_ms: Math.max(0, lookupAt - hit.at) });
     return hit.v;
   }
   const orgVersion = entGeneration.get(orgId) || 0, globalVersion = globalEntGeneration;
@@ -56,7 +56,12 @@ export async function getEntitlements(db, orgId) {
       if (entCache.size > 2000) entCache.clear();
       entCache.set(orgId, { at: Date.now(), v });
     }
-    entitlementCacheDiagnostic({ action: 'lookup', outcome: 'miss', ttl_ms: ttl, read_ms: Math.max(0, performance.now() - started), cached: !!ttl && orgVersion === (entGeneration.get(orgId) || 0) && globalVersion === globalEntGeneration });
+    entitlementCacheDiagnostic({
+      action: 'lookup', outcome: 'miss', ttl_ms: ttl,
+      read_ms: Math.max(0, performance.now() - started),
+      expired_age_ms: hit ? Math.max(0, lookupAt - hit.at) : null,
+      cached: !!ttl && orgVersion === (entGeneration.get(orgId) || 0) && globalVersion === globalEntGeneration
+    });
     return v;
   } catch (error) {
     entitlementCacheDiagnostic({ action: 'lookup', outcome: 'error', ttl_ms: ttl, read_ms: Math.max(0, performance.now() - started) });
