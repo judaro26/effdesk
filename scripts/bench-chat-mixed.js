@@ -49,9 +49,9 @@ const transactionStageSamples=Object.fromEntries(transactionStageFields.map(fiel
 const transactionOutcomes={success:0,error:0};
 const requestLifecycleFields=['handler_ms','db_transactions','db_transaction_ms','db_acquire_ms','db_sql_queries','db_sql_ms','outside_db_ms'];
 const requestLifecycleSamples={benchmark_visitor_poll:Object.fromEntries(requestLifecycleFields.map(field=>[field,[]])),benchmark_agent_inbox:Object.fromEntries(requestLifecycleFields.map(field=>[field,[]]))};
-const chatPollStageFields=['live_org_ms','cache_hit','org_lookup_ms','entitlement_lookup_ms','settings_lookup_ms','token_validation_ms','tenant_transaction_ms','total_ms'];
+const chatPollStageFields=['live_org_ms','cache_hit','cache_shared','org_lookup_ms','entitlement_lookup_ms','settings_lookup_ms','hmac_check_ms','tenant_transaction_ms','total_ms'];
 const chatPollStageSamples=Object.fromEntries(chatPollStageFields.filter(field=>field!=='cache_hit').map(field=>[field,[]]));
-const chatPollCache={hit:0,miss:0};
+const chatPollCache={hit:0,shared:0,miss:0};
 const originalConsoleLog=console.log.bind(console);
 console.log=(...args)=>{
   if(typeof args[0]==='string'){
@@ -65,7 +65,7 @@ console.log=(...args)=>{
         for(const field of requestLifecycleFields){const value=Number(event[field]);if(Number.isFinite(value))requestLifecycleSamples[event.fn][field].push(value);}
       }
       if(event?.event==='chat_poll_stage_timing'){
-        if(event.cache_hit===true)chatPollCache.hit++;else if(event.cache_hit===false)chatPollCache.miss++;
+        if(event.cache_hit===true)chatPollCache.hit++;else if(event.cache_shared===true)chatPollCache.shared++;else if(event.cache_hit===false)chatPollCache.miss++;
         for(const field of Object.keys(chatPollStageSamples)){const value=Number(event[field]);if(Number.isFinite(value))chatPollStageSamples[field].push(value);}
       }
     }catch{}
@@ -273,7 +273,7 @@ try {
   for(const values of Object.values(transactionStageSamples))values.splice(0);
   for(const fields of Object.values(requestLifecycleSamples))for(const values of Object.values(fields))values.splice(0);
   for(const values of Object.values(chatPollStageSamples))values.splice(0);
-  chatPollCache.hit=0;chatPollCache.miss=0;
+  chatPollCache.hit=0;chatPollCache.shared=0;chatPollCache.miss=0;
   transactionOutcomes.success=0; transactionOutcomes.error=0;
   maxSamples.total=0; maxSamples.waiting=0;
   const measuredTasks=buildTasks(settings.rounds);
