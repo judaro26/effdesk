@@ -40,11 +40,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Validate dedicated staging target
+      - name: Validate dedicated staging target and this instance's fixture
         env:
           STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
           STAGING_ORG_IDS: ${{ vars.STAGING_ORG_IDS }}
           STAGING_BENCH_PROFILE: smoke
+          BENCH_INSTANCE: ${{ matrix.instance }}
         run: node scripts/bench-chat-mixed.js --check
 
       - name: Run this independent application instance
