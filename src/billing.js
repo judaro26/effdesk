@@ -10,6 +10,16 @@ export async function getSubscription(db, orgId) {
 // a workspace's plan is read on almost every request: each server instance remembers it for a few seconds (only on the real server; tests and scripts always read the database)
 const entCache = new Map(), entGeneration = new Map(), invalidationListeners = new Set();
 const ENT_MS = () => Number(process.env.ENT_CACHE_MS ?? (process.env.NETLIFY ? 10000 : 0));
+const ENT_DIAG_RATE = () => {
+  const value = Number(process.env.PERFORMANCE_ENTITLEMENT_CACHE_SAMPLE_RATE ?? 0);
+  return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
+};
+function entitlementCacheDiagnostic(fields) {
+  const rate = ENT_DIAG_RATE();
+  if (!rate || Math.random() >= rate) return;
+  // Deliberately omit workspace identifiers and entitlement values from diagnostics.
+  console.log(JSON.stringify({ event: 'entitlement_cache_timing', ...fields }));
+}
 let globalEntGeneration = 0;
 
 // Other per-instance caches (notably the public Live Chat workspace cache) subscribe
@@ -20,6 +30,7 @@ export function onEntitlementsInvalidated(listener) {
   return () => invalidationListeners.delete(listener);
 }
 export const dropEntitlements = orgId => {
+  entitlementCacheDiagnostic({ action: 'invalidate', scope: orgId ? 'workspace' : 'all' });
   if (orgId) {
     entCache.delete(orgId);
     entGeneration.set(orgId, (entGeneration.get(orgId) || 0) + 1);
@@ -31,16 +42,26 @@ export const dropEntitlements = orgId => {
 };
 export async function getEntitlements(db, orgId) {
   const ttl = ENT_MS(), hit = ttl && entCache.get(orgId);
-  if (hit && Date.now() - hit.at < ttl) return hit.v;
-  const orgVersion = entGeneration.get(orgId) || 0, globalVersion = globalEntGeneration;
-  const v = await readEntitlements(db, orgId);
-  // A concurrent webhook/admin update may invalidate while the read is in flight.
-  // Do not let that older result repopulate the cache after the invalidation.
-  if (ttl && orgVersion === (entGeneration.get(orgId) || 0) && globalVersion === globalEntGeneration) {
-    if (entCache.size > 2000) entCache.clear();
-    entCache.set(orgId, { at: Date.now(), v });
+  if (hit && Date.now() - hit.at < ttl) {
+    entitlementCacheDiagnostic({ action: 'lookup', outcome: 'hit', ttl_ms: ttl, read_ms: 0 });
+    return hit.v;
   }
-  return v;
+  const orgVersion = entGeneration.get(orgId) || 0, globalVersion = globalEntGeneration;
+  const started = performance.now();
+  try {
+    const v = await readEntitlements(db, orgId);
+    // A concurrent webhook/admin update may invalidate while the read is in flight.
+    // Do not let that older result repopulate the cache after the invalidation.
+    if (ttl && orgVersion === (entGeneration.get(orgId) || 0) && globalVersion === globalEntGeneration) {
+      if (entCache.size > 2000) entCache.clear();
+      entCache.set(orgId, { at: Date.now(), v });
+    }
+    entitlementCacheDiagnostic({ action: 'lookup', outcome: 'miss', ttl_ms: ttl, read_ms: Math.max(0, performance.now() - started), cached: !!ttl && orgVersion === (entGeneration.get(orgId) || 0) && globalVersion === globalEntGeneration });
+    return v;
+  } catch (error) {
+    entitlementCacheDiagnostic({ action: 'lookup', outcome: 'error', ttl_ms: ttl, read_ms: Math.max(0, performance.now() - started) });
+    throw error;
+  }
 }
 async function readEntitlements(db, orgId) {
   const row = (await db.query('select s.*, ov.seat_limit, ov.mail_per_day, ov.storage_mb, ov.ai_monthly, ov.features_on, ov.features_off, ov.suspended, ov.suspended_reason from (select $1::text as oid) x left join subscriptions s on s.org_id = x.oid left join org_overrides ov on ov.org_id = x.oid', [orgId])).rows[0];
