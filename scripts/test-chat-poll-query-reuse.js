@@ -17,8 +17,12 @@ assert.match(poll, /left join "user" u on u\.id=cc\.assignee_id/,
   'conversation resolution should include assigned-agent details');
 assert.match(poll, /u\.name as assignee_name,u\.email as assignee_email/,
   'poll should return the agent display fields without a follow-up lookup');
-assert.match(poll, /where cc\.org_id=\$1 and \(cc\.chat_number=\$2 or legacy_ticket\.number=\$2 or cc\.id=\$2\)/,
-  'conversation resolution must remain scoped to the workspace');
+assert.match(poll, /with candidates as \([\s\S]*?cc\.org_id=\$1 and cc\.chat_number=\$2[\s\S]*?union all[\s\S]*?legacy_ticket\.org_id=\$1 and legacy_ticket\.number=\$2[\s\S]*?union all[\s\S]*?cc\.org_id=\$1 and cc\.id=\$2[\s\S]*?\), target as materialized/,
+  'conversation lookup should use separate tenant-scoped indexed branches for chat number, legacy ticket number, and row id');
+assert.match(poll, /order by candidate\.priority/,
+  'chat number must retain precedence over legacy ticket number, then row id');
+assert.match(poll, /join chat_conversations cc on cc\.org_id=\$1 and cc\.id=candidate\.id/,
+  'candidate ids must be revalidated against the active workspace before loading conversation data');
 assert.match(poll, /heartbeat as \([\s\S]*?last_visitor_seen_at/,
   'poll should preserve the visitor-presence heartbeat');
 assert.match(poll, /recent_messages as materialized/,
