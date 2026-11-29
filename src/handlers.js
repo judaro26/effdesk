@@ -2,7 +2,7 @@
 import crypto from 'node:crypto';
 import { PRODUCT, platformAdmins } from './config.js';
 import { signupContext } from './auth.js';
-import { getEntitlements, seatsUsed, checkoutConfig, verifySignature, applyPaddleEvent } from './billing.js';
+import { getEntitlements, dropEntitlements, seatsUsed, checkoutConfig, verifySignature, applyPaddleEvent } from './billing.js';
 import { grantLicense, revokeLicense } from './license.js';
 import { withOrg } from './db.js';
 import { getMailSettings, saveMailSettings, enqueueTicketReply, handleInbound, verifySvix, parseAddress, isReceiptEvent, applyReceipt, emailDeliveryOf } from './ticket-mail.js';
@@ -256,6 +256,7 @@ export async function tickets(req, { pool, auth, mailer, store, env = process.en
             await client.query('commit');
             const n = Number((await pool.query('select count(*)::int n from member where "organizationId"=$1', [existing.id])).rows[0].n);
             await pool.query(`insert into org_overrides(org_id,seat_limit,features_on,note,updated_by) values($1,$2,$3,$4,$5) on conflict(org_id) do update set seat_limit=excluded.seat_limit,features_on=excluded.features_on,note=excluded.note,updated_at=now(),updated_by=excluded.updated_by`, [existing.id, Math.max(2,n), [...sourceEntitlements.features], 'Customer sandbox; isolated from production. No separate subscription.', actor.id]);
+            dropEntitlements(existing.id);
             return json(200, { ok: true, existing: true, sandbox: { id: existing.id, name: existing.name, slug: existing.slug }, members: n });
           }
           await client.query('rollback'); return json(409, { error: 'That sandbox address is already in use. Please contact EffDesk support.' });
