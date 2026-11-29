@@ -3,7 +3,7 @@
 import { clientIp, rateLimit } from './guard.js';
 import crypto from 'crypto';
 import net from 'node:net';
-import { withOrg } from './db.js';
+import { withOrg, withOrgLookup } from './db.js';
 import { MAX_UPLOAD, saveChatUpload, readFile, cleanName } from './attachments.js';
 import { createTicket } from './tickets.js';
 import { getEntitlements, onEntitlementsInvalidated } from './billing.js';
@@ -94,25 +94,24 @@ async function liveOrg(pool, slug, onTiming = null) {
   const key = String(slug || '').toLowerCase().slice(0, 60), cache = cacheForPool(pool);
   const result = await cache.get(key, async () => {
     const orgStarted = performance.now();
-    const org = await orgOf(pool, key);
-    const timings = { org_lookup_ms: Math.max(0, performance.now() - orgStarted) };
-    if (!org) return { orgId: null, value: null, timings };
-    // The organization slug lookup must happen first because it supplies the tenant id.
-    // Once known, read entitlements and chat settings on the same tenant-scoped client.
-    // This avoids a second pool acquisition for the entitlement query on cache misses.
-    const scopedStarted = performance.now();
-    const workspace = await withOrg(pool, org.id, async c => {
-      const entitlementStarted = performance.now();
-      const entitlements = await getEntitlements(c, org.id);
-      timings.entitlement_lookup_ms = Math.max(0, performance.now() - entitlementStarted);
-      if (!planHas(entitlements, 'live_chat')) return { enabled: false };
-      const settingsStarted = performance.now();
-      const settings = await readSettings(c, org.id);
-      timings.settings_lookup_ms = Math.max(0, performance.now() - settingsStarted);
-      return { enabled: settings.enabled, settings };
-    });
-    timings.workspace_setup_ms = Math.max(0, performance.now() - scopedStarted);
-    return { orgId: org.id, value: workspace.enabled ? { org, settings: workspace.settings } : null, timings };
+    const timings = {};
+    // Resolve the public slug before applying tenant context, then reuse that same
+    // connection for entitlement and settings reads inside the tenant transaction.
+    const workspace = await withOrgLookup(pool,
+      'select id, name, slug from "organization" where slug = $1', [key],
+      async (c, org) => {
+        const entitlementStarted = performance.now();
+        const entitlements = await getEntitlements(c, org.id);
+        timings.entitlement_lookup_ms = Math.max(0, performance.now() - entitlementStarted);
+        if (!planHas(entitlements, 'live_chat')) return null;
+        const settingsStarted = performance.now();
+        const settings = await readSettings(c, org.id);
+        timings.settings_lookup_ms = Math.max(0, performance.now() - settingsStarted);
+        return settings.enabled ? { org, settings } : null;
+      });
+    timings.org_lookup_ms = workspace.lookup_ms;
+    timings.workspace_setup_ms = Math.max(0, performance.now() - orgStarted);
+    return { orgId: workspace.row?.id || null, value: workspace.value, timings };
   });
   onTiming?.({ cache_hit: result.status === 'hit', cache_shared: result.status === 'shared', ...(result.status === 'miss' ? result.value.timings : {}) });
   return result.value.value;
