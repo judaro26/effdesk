@@ -30,8 +30,12 @@ async function conversationForNumber(c,orgId,number,lock=false){
 const isEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) && e.length <= 254;
 export const DEFAULTS = { enabled: false, title: 'Chat with us', greeting: 'Hi! Ask us anything. We reply here, and by email if you leave.', color: '#1f73b7', logo_url: null, max_concurrent: 3, auto_resolve_hours: 24, reuse_days: 7, restart_cooldown_seconds: 15, auto_convert_to_ticket: false, ...DEFAULT_CHAT_HOURS };
 
+async function readSettings(c, orgId) {
+  const r = (await c.query('select enabled, title, greeting, color, logo_url, max_concurrent, auto_resolve_hours, reuse_days, restart_cooldown_seconds, auto_convert_to_ticket, availability_enabled, availability_timezone, weekly_hours, availability_holidays, after_hours_mode, after_hours_message from chat_settings where org_id = $1', [orgId])).rows[0];
+  return { ...DEFAULTS, ...(r || {}) };
+}
 export async function getSettings(pool, orgId) {
-  return withOrg(pool, orgId, async c => { const r = (await c.query('select enabled, title, greeting, color, logo_url, max_concurrent, auto_resolve_hours, reuse_days, restart_cooldown_seconds, auto_convert_to_ticket, availability_enabled, availability_timezone, weekly_hours, availability_holidays, after_hours_mode, after_hours_message from chat_settings where org_id = $1', [orgId])).rows[0]; return { ...DEFAULTS, ...(r || {}) }; });
+  return withOrg(pool, orgId, c => readSettings(c, orgId));
 }
 export async function saveSettings(pool, orgId, input) {
   const priorSettings = await getSettings(pool, orgId);
@@ -93,14 +97,22 @@ async function liveOrg(pool, slug, onTiming = null) {
     const org = await orgOf(pool, key);
     const timings = { org_lookup_ms: Math.max(0, performance.now() - orgStarted) };
     if (!org) return { orgId: null, value: null, timings };
-    const entitlementStarted = performance.now();
-    const entitlements = await getEntitlements(pool, org.id);
-    timings.entitlement_lookup_ms = Math.max(0, performance.now() - entitlementStarted);
-    if (!planHas(entitlements, 'live_chat')) return { orgId: org.id, value: null, timings };
-    const settingsStarted = performance.now();
-    const settings = await getSettings(pool, org.id);
-    timings.settings_lookup_ms = Math.max(0, performance.now() - settingsStarted);
-    return { orgId: org.id, value: settings.enabled ? { org, settings } : null, timings };
+    // The organization slug lookup must happen first because it supplies the tenant id.
+    // Once known, read entitlements and chat settings on the same tenant-scoped client.
+    // This avoids a second pool acquisition for the entitlement query on cache misses.
+    const scopedStarted = performance.now();
+    const workspace = await withOrg(pool, org.id, async c => {
+      const entitlementStarted = performance.now();
+      const entitlements = await getEntitlements(c, org.id);
+      timings.entitlement_lookup_ms = Math.max(0, performance.now() - entitlementStarted);
+      if (!planHas(entitlements, 'live_chat')) return { enabled: false };
+      const settingsStarted = performance.now();
+      const settings = await readSettings(c, org.id);
+      timings.settings_lookup_ms = Math.max(0, performance.now() - settingsStarted);
+      return { enabled: settings.enabled, settings };
+    });
+    timings.workspace_setup_ms = Math.max(0, performance.now() - scopedStarted);
+    return { orgId: org.id, value: workspace.enabled ? { org, settings: workspace.settings } : null, timings };
   });
   onTiming?.({ cache_hit: result.status === 'hit', cache_shared: result.status === 'shared', ...(result.status === 'miss' ? result.value.timings : {}) });
   return result.value.value;
