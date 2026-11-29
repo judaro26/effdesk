@@ -54,7 +54,7 @@ export function requestLifecycleTiming(sample) {
   const handlerMs = Math.max(0, Number(sample.handler_ms) || 0);
   const transactionMs = Math.max(0, Number(db.transaction_ms) || 0);
   return {
-    path: String(sample.path || '/').split('?')[0].replace(/\\/(\\d+)(?=\\/|$)/g, '/:id').slice(0, 180) || '/',
+    path: String(sample.path || '/').split('?')[0].replace(/\/(\d+)(?=\/|$)/g, '/:id').slice(0, 180) || '/',
     handler_ms: Math.round(handlerMs * 100) / 100,
     db_transactions: Math.max(0, Number(db.transactions) || 0),
     db_transaction_ms: Math.round(transactionMs * 100) / 100,
