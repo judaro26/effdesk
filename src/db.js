@@ -64,7 +64,7 @@ export const databasePoolOptions = (url, max = configuredDatabasePoolMax()) => (
   max,
   idleTimeoutMillis: 10000,
   connectionTimeoutMillis: 5000,
-  ssl: /localhost|127\\.0\\.0\\.1/.test(url) ? false : { rejectUnauthorized: true }
+  ssl: /localhost|127\.0\.0\.1/.test(url) ? false : { rejectUnauthorized: true }
 });
 
 export function getPool(url = process.env.DATABASE_URL) {
