@@ -55,26 +55,23 @@ const now = Date.now();
 // the three-runner mixed-chat benchmark. Existing conversations and their history
 // are never modified; only missing synthetic benchmark rows are added.
 async function ensureBenchmarkChatFixtures(client, orgId, workspaceNumber) {
-  const active = await client.query(
-    "select count(*)::int as count from chat_conversations where org_id=$1 and visitor_key like 'stg-visitor-%' and status in ('open','pending','on_hold') and chat_number is not null",
-    [orgId]
-  );
-  const missing = Math.max(0, 3 - Number(active.rows[0]?.count || 0));
-  if (!missing) return 0;
-
   const agent = await client.query(
     'select m."userId" as id from "member" m where m."organizationId"=$1 order by m."createdAt" asc limit 1',
     [orgId]
   );
   const agentId = agent.rows[0]?.id || null;
   let created = 0;
+
+  // Always provision the exact three slots consumed by the three-runner benchmark.
+  // Counting arbitrary active chats is insufficient: the diagnostic and benchmark
+  // address these fixtures by their slot-specific visitor keys.
   for (let slot = 1; slot <= 3; slot++) {
     const visitorKey = `stg-visitor-${orgId}-benchmark-${slot}`;
-    const exists = await client.query(
-      "select 1 from chat_conversations where org_id=$1 and visitor_key=$2 and status in ('open','pending','on_hold') limit 1",
+    let fixture = await client.query(
+      "select id,chat_number from chat_conversations where org_id=$1 and visitor_key=$2 and status in ('open','pending','on_hold') and chat_number is not null order by id desc limit 1",
       [orgId, visitorKey]
     );
-    if (!exists.rowCount) {
+    if (!fixture.rowCount) {
       await client.query(
         `insert into chat_conversations
           (org_id,subject,status,requester_name,requester_email,visitor_key,assignee_id,priority,page_url,page_title,referrer,user_agent,source,created_at,updated_at)
@@ -84,21 +81,56 @@ async function ensureBenchmarkChatFixtures(client, orgId, workspaceNumber) {
           `benchmark-${workspaceNumber}-${slot}@example.invalid`, visitorKey, agentId]
       );
       created++;
+      fixture = await client.query(
+        "select id,chat_number from chat_conversations where org_id=$1 and visitor_key=$2 and status in ('open','pending','on_hold') and chat_number is not null order by id desc limit 1",
+        [orgId, visitorKey]
+      );
     }
-    const current = await client.query(
-      "select count(*)::int as count from chat_conversations where org_id=$1 and visitor_key like 'stg-visitor-%' and status in ('open','pending','on_hold') and chat_number is not null",
-      [orgId]
+    if (!fixture.rowCount) throw new Error(`Could not provision benchmark fixture slot ${slot} for ${orgId}.`);
+
+    // Give each dedicated poll fixture a realistic, repeatable message page. Preserve
+    // any existing history; only backfill fixtures that currently have no messages.
+    const messages = await client.query(
+      "select count(*)::int as count from chat_messages where org_id=$1 and conversation_id=$2 and kind in ('requester','agent')",
+      [orgId, fixture.rows[0].id]
     );
-    if (Number(current.rows[0]?.count || 0) >= 3) break;
+    const existingMessageCount = Number(messages.rows[0]?.count || 0);
+    if (existingMessageCount < 4) {
+      await client.query(
+        `insert into chat_messages (org_id,conversation_id,kind,author_id,author_name,body,created_at)
+         select $1,$2,
+           case when m.n%2=0 then 'agent' else 'requester' end,
+           case when m.n%2=0 then $3::text else null end,
+           case when m.n%2=0 then 'Synthetic Benchmark Agent' else 'Staging Benchmark Visitor' end,
+           'Synthetic benchmark poll message ' || m.n,
+           now() - ((5-m.n) || ' minutes')::interval
+         from generate_series($4::int + 1,4) m(n)`,
+        [orgId, fixture.rows[0].id, agentId, existingMessageCount]
+      );
+    }
   }
+
   const verified = await client.query(
-    "select count(*)::int as count from chat_conversations where org_id=$1 and visitor_key like 'stg-visitor-%' and status in ('open','pending','on_hold') and chat_number is not null",
-    [orgId]
+    `select count(*)::int as conversations,
+       count(*) filter (where message_count >= 4)::int as with_messages
+     from (
+       select cc.id,count(cm.id)::int as message_count
+       from chat_conversations cc
+       left join chat_messages cm on cm.org_id=cc.org_id and cm.conversation_id=cc.id
+         and cm.kind in ('requester','agent')
+       where cc.org_id=$1
+         and cc.visitor_key = any($2::text[])
+         and cc.status in ('open','pending','on_hold')
+         and cc.chat_number is not null
+       group by cc.id
+     ) fixtures`,
+    [orgId, [1,2,3].map(slot => `stg-visitor-${orgId}-benchmark-${slot}`)]
   );
-  if (Number(verified.rows[0]?.count || 0) < 3) {
-    throw new Error(`Could not provision three active synthetic benchmark chats for ${orgId}; found ${verified.rows[0]?.count || 0}.`);
+  if (Number(verified.rows[0]?.conversations || 0) !== 3 ||
+      Number(verified.rows[0]?.with_messages || 0) !== 3) {
+    throw new Error(`Expected three active benchmark fixtures with at least four messages each for ${orgId}; found ${verified.rows[0]?.conversations || 0} conversations and ${verified.rows[0]?.with_messages || 0} populated.`);
   }
-  console.log(`Ensured three active synthetic benchmark chats for ${orgId} (added ${created}).`);
+  console.log(`Ensured three exact benchmark visitor fixtures for ${orgId}; each has at least four messages (added ${created} conversations).`);
   return created;
 }
 

@@ -77,9 +77,49 @@ try {
   );
   if (!fixture.rowCount) throw new Error('Expected active synthetic benchmark visitor fixture was not found.');
   const chatNumber = Number(fixture.rows[0].chat_number);
-  console.log('Running EXPLAIN (ANALYZE, BUFFERS, WAL, SETTINGS) on the production poll SQL; all writes will be rolled back.');
+  const messageCheck = await client.query(
+    "select count(*)::int as count from chat_messages where org_id=$1 and conversation_id=(select id from chat_conversations where org_id=$1 and visitor_key=$2 and chat_number=$3 and status in ('open','pending','on_hold') limit 1) and kind in ('requester','agent')",
+    [orgId, visitorKey, chatNumber]
+  );
+  const messageCount = Number(messageCheck.rows[0]?.count || 0);
+  if (messageCount < 4) throw new Error(`Benchmark fixture must contain at least four requester/agent messages; found ${messageCount}. Re-run the staging seed workflow first.`);
+  console.log(`Verified fixture chat #${chatNumber} has ${messageCount} messages; poll cursor starts at 0.`);
+  console.log('Running EXPLAIN (ANALYZE, BUFFERS, WAL, SETTINGS) on the exact production poll SQL; all writes will be rolled back.');
   const plan = await client.query('EXPLAIN (ANALYZE, BUFFERS, WAL, SETTINGS, FORMAT TEXT) ' + pollSql, [orgId, chatNumber, 0]);
   for (const row of plan.rows) console.log(row['QUERY PLAN']);
+
+  // Compare only the target-conversation lookup. This UNION ALL form keeps the
+  // three supported identifiers explicit and preserves their existing precedence:
+  // chat number, legacy ticket number, then conversation id.
+  const candidateLookupSql = `
+    with candidates as materialized (
+      select cc.id,1 as priority
+      from chat_conversations cc
+      where cc.org_id=$1 and cc.chat_number=$2
+      union all
+      select cc.id,2 as priority
+      from chat_conversations cc
+      join tickets legacy_ticket
+        on legacy_ticket.org_id=cc.org_id and legacy_ticket.id=cc.source_ticket_id
+      where cc.org_id=$1 and legacy_ticket.number=$2
+      union all
+      select cc.id,3 as priority
+      from chat_conversations cc
+      where cc.org_id=$1 and cc.id=$2
+    )
+    select cc.id,cc.status,cc.assignee_id,u.name as assignee_name,u.email as assignee_email
+    from candidates candidate
+    join chat_conversations cc on cc.org_id=$1 and cc.id=candidate.id
+    left join "user" u on u.id=cc.assignee_id
+    order by candidate.priority
+    limit 1
+  `;
+  console.log('Comparative plan: explicit prioritized lookup (read-only; not used by production).');
+  const candidatePlan = await client.query(
+    'EXPLAIN (ANALYZE, BUFFERS, SETTINGS, FORMAT TEXT) ' + candidateLookupSql,
+    [orgId, chatNumber]
+  );
+  for (const row of candidatePlan.rows) console.log(row['QUERY PLAN']);
 
   const indexes = await client.query(`
     select indexname, indexdef
