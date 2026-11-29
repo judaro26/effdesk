@@ -52,6 +52,7 @@ const requestLifecycleSamples={benchmark_visitor_poll:Object.fromEntries(request
 const chatPollStageFields=['live_org_ms','cache_hit','cache_shared','org_lookup_ms','entitlement_lookup_ms','settings_lookup_ms','hmac_check_ms','tenant_transaction_ms','total_ms'];
 const chatPollStageSamples=Object.fromEntries(chatPollStageFields.filter(field=>!['cache_hit','cache_shared'].includes(field)).map(field=>[field,[]]));
 const chatPollCache={hit:0,shared:0,miss:0};
+const entitlementCache={hit:0,miss:0,error:0,invalidate_workspace:0,invalidate_all:0,read_ms:[]};
 const originalConsoleLog=console.log.bind(console);
 console.log=(...args)=>{
   if(typeof args[0]==='string'){
@@ -67,6 +68,17 @@ console.log=(...args)=>{
       if(event?.event==='chat_poll_stage_timing'){
         if(event.cache_hit===true)chatPollCache.hit++;else if(event.cache_shared===true)chatPollCache.shared++;else if(event.cache_hit===false)chatPollCache.miss++;
         for(const field of Object.keys(chatPollStageSamples)){const value=Number(event[field]);if(Number.isFinite(value))chatPollStageSamples[field].push(value);}
+      }
+      if(event?.event==='entitlement_cache_timing'){
+        if(event.action==='lookup' && ['hit','miss','error'].includes(event.outcome)){
+          entitlementCache[event.outcome]++;
+          const readMs=Number(event.read_ms);
+          if(Number.isFinite(readMs))entitlementCache.read_ms.push(readMs);
+        }
+        if(event.action==='invalidate'){
+          const key=event.scope==='all'?'invalidate_all':'invalidate_workspace';
+          entitlementCache[key]++;
+        }
       }
     }catch{}
   }
@@ -274,6 +286,8 @@ try {
   for(const fields of Object.values(requestLifecycleSamples))for(const values of Object.values(fields))values.splice(0);
   for(const values of Object.values(chatPollStageSamples))values.splice(0);
   chatPollCache.hit=0;chatPollCache.shared=0;chatPollCache.miss=0;
+  entitlementCache.hit=0;entitlementCache.miss=0;entitlementCache.error=0;
+  entitlementCache.invalidate_workspace=0;entitlementCache.invalidate_all=0;entitlementCache.read_ms.splice(0);
   transactionOutcomes.success=0; transactionOutcomes.error=0;
   maxSamples.total=0; maxSamples.waiting=0;
   const measuredTasks=buildTasks(settings.rounds);
@@ -331,6 +345,7 @@ try {
     transaction_stages:{sample_rate:Number(process.env.PERFORMANCE_DB_TRANSACTION_SAMPLE_RATE??0.03),outcomes:transactionOutcomes,...Object.fromEntries(transactionStageFields.map(field=>[field,sortedStats(transactionStageSamples[field])]))},
     request_lifecycle:{sample_rate:Number(process.env.PERFORMANCE_REQUEST_LIFECYCLE_SAMPLE_RATE??0),scenarios:Object.fromEntries(Object.entries(requestLifecycleSamples).map(([name,fields])=>[name,Object.fromEntries(Object.entries(fields).map(([field,values])=>[field,sortedStats(values)]))]))},
     chat_poll_stages:{sample_rate:Number(process.env.PERFORMANCE_CHAT_POLL_STAGE_SAMPLE_RATE??0),cache:chatPollCache,stages:Object.fromEntries(Object.entries(chatPollStageSamples).map(([field,values])=>[field,sortedStats(values)]))},
+    entitlement_cache:{sample_rate:Number(process.env.PERFORMANCE_ENTITLEMENT_CACHE_SAMPLE_RATE??0),ttl_ms:Number(process.env.ENT_CACHE_MS??0),lookups:{hit:entitlementCache.hit,miss:entitlementCache.miss,error:entitlementCache.error},invalidations:{workspace:entitlementCache.invalidate_workspace,all:entitlementCache.invalidate_all},database_read_ms:sortedStats(entitlementCache.read_ms)},
     performance_sql_telemetry:{sample_rate:Number(process.env.PERFORMANCE_SQL_SAMPLE_RATE??0.03),writes:telemetryWrites.length,...sortedStats(telemetryWrites)},
     top_query_fingerprints:queryDiagnostics
   },null,2));
