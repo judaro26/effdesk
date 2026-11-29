@@ -68,7 +68,6 @@ export async function saveSettings(pool, orgId, input) {
   invalidateLiveOrgCache(orgId);
   return { ok: true, settings: { enabled, title, greeting, color, logo_url: logoUrl || null, max_concurrent: maxConcurrent, auto_resolve_hours: autoResolveHours, reuse_days: reuseDays, restart_cooldown_seconds: restartCooldownSeconds, auto_convert_to_ticket: autoConvertToTicket, ...checkedHours.settings } };
 }
-async function orgOf(pool, slug) { return (await pool.query('select id, name, slug from "organization" where slug = $1', [String(slug || '').toLowerCase().slice(0, 60)])).rows[0] || null; }
 // Public widget configuration changes infrequently. A short per-instance cache avoids
 // repeating organization, entitlement, and settings reads on every visitor poll. Concurrent
 // cold requests for the same workspace share one lookup rather than stampeding the database.
