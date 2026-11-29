@@ -52,7 +52,7 @@ const requestLifecycleSamples={benchmark_visitor_poll:Object.fromEntries(request
 const chatPollStageFields=['live_org_ms','cache_hit','cache_shared','org_lookup_ms','entitlement_lookup_ms','settings_lookup_ms','hmac_check_ms','tenant_transaction_ms','total_ms'];
 const chatPollStageSamples=Object.fromEntries(chatPollStageFields.filter(field=>!['cache_hit','cache_shared'].includes(field)).map(field=>[field,[]]));
 const chatPollCache={hit:0,shared:0,miss:0};
-const entitlementCache={hit:0,miss:0,error:0,invalidate_workspace:0,invalidate_all:0,read_ms:[]};
+const entitlementCache={hit:0,miss:0,error:0,miss_cached:0,miss_not_cached:0,expired:0,invalidate_workspace:0,invalidate_all:0,read_ms:[],hit_age_ms:[],expired_age_ms:[]};
 const originalConsoleLog=console.log.bind(console);
 console.log=(...args)=>{
   if(typeof args[0]==='string'){
@@ -72,8 +72,23 @@ console.log=(...args)=>{
       if(event?.event==='entitlement_cache_timing'){
         if(event.action==='lookup' && ['hit','miss','error'].includes(event.outcome)){
           entitlementCache[event.outcome]++;
-          const readMs=Number(event.read_ms);
-          if(Number.isFinite(readMs))entitlementCache.read_ms.push(readMs);
+          if(event.outcome==='hit'){
+            const ageMs=Number(event.age_ms);
+            if(Number.isFinite(ageMs))entitlementCache.hit_age_ms.push(ageMs);
+          }
+          if(event.outcome==='miss'){
+            if(event.cached===true)entitlementCache.miss_cached++;
+            else entitlementCache.miss_not_cached++;
+            const expiredAgeMs=Number(event.expired_age_ms);
+            if(Number.isFinite(expiredAgeMs)){
+              entitlementCache.expired++;
+              entitlementCache.expired_age_ms.push(expiredAgeMs);
+            }
+          }
+          if(event.outcome==='miss' || event.outcome==='error'){
+            const readMs=Number(event.read_ms);
+            if(Number.isFinite(readMs))entitlementCache.read_ms.push(readMs);
+          }
         }
         if(event.action==='invalidate'){
           const key=event.scope==='all'?'invalidate_all':'invalidate_workspace';
@@ -274,6 +289,7 @@ try {
   const warmupStarted=performance.now();
   const warmup=await executeTasks(warmupTasks,settings.concurrency,'warmup');
   const warmupElapsed=performance.now()-warmupStarted;
+  const warmupCompletedAt=performance.now();
   const warmupFailures=Object.values(warmup.failures).reduce((a,b)=>a+b,0);
 
   connectWait.splice(0);
@@ -287,7 +303,9 @@ try {
   for(const values of Object.values(chatPollStageSamples))values.splice(0);
   chatPollCache.hit=0;chatPollCache.shared=0;chatPollCache.miss=0;
   entitlementCache.hit=0;entitlementCache.miss=0;entitlementCache.error=0;
-  entitlementCache.invalidate_workspace=0;entitlementCache.invalidate_all=0;entitlementCache.read_ms.splice(0);
+  entitlementCache.miss_cached=0;entitlementCache.miss_not_cached=0;entitlementCache.expired=0;
+  entitlementCache.invalidate_workspace=0;entitlementCache.invalidate_all=0;
+  entitlementCache.read_ms.splice(0);entitlementCache.hit_age_ms.splice(0);entitlementCache.expired_age_ms.splice(0);
   transactionOutcomes.success=0; transactionOutcomes.error=0;
   maxSamples.total=0; maxSamples.waiting=0;
   const measuredTasks=buildTasks(settings.rounds);
@@ -302,6 +320,7 @@ try {
   const startAt=Number(process.env.STAGING_BENCH_START_AT_MS||0);
   if(startAt>Date.now()) await new Promise(resolve=>setTimeout(resolve,startAt-Date.now()));
   const started=performance.now();
+  const warmupToMeasurementMs=Math.max(0,started-warmupCompletedAt);
   try {
     for(let index=0;index<settings.rounds;index++) {
       const roundTasks=measuredTasks.slice(index*targets.length*4,(index+1)*targets.length*4);
@@ -335,7 +354,7 @@ try {
     workload:'mixed visitor polls and agent inbox refreshes; visitor polls update last_visitor_seen_at at most once per 15 seconds',
     profile,benchmark_instance:benchInstance,distinct_fixture_slot:fixtureSlot,fixture_rotation:runRotation,workspaces:targets.length,concurrency:settings.concurrency,
     entitlement_cache_ttl_ms:Number(process.env.ENT_CACHE_MS??0),
-    warmup:{requests:warmupTasks.length,elapsed_ms:round(warmupElapsed),failures:warmupFailures},
+    warmup:{requests:warmupTasks.length,elapsed_ms:round(warmupElapsed),failures:warmupFailures,completed_to_measurement_ms:round(warmupToMeasurementMs)},
     measured:{rounds:settings.rounds,requests:totalRequests,elapsed_ms:round(elapsed),requests_per_second:round(totalRequests/Math.max(elapsed,1)*1000),failures:totalFailures},
     pool:{max:pool.options.max,max_total_sampled:maxSamples.total,max_waiting_sampled:maxSamples.waiting,connection_acquire_ms:sortedStats(connectWait),connection_lease_ms:sortedStats(connectionLease)},
     database_waits:{sampling_interval_ms:250,samples:databaseWaitSampleCount,sampling_errors:databaseWaitSampleErrors,aggregated_session_observations:[...databaseWaitSamples.entries()].map(([key,session_observations])=>{const [wait_event_type,wait_event,state]=key.split('|');return{wait_event_type,wait_event,state,session_observations};}).sort((a,b)=>b.session_observations-a.session_observations)},
@@ -345,7 +364,7 @@ try {
     transaction_stages:{sample_rate:Number(process.env.PERFORMANCE_DB_TRANSACTION_SAMPLE_RATE??0.03),outcomes:transactionOutcomes,...Object.fromEntries(transactionStageFields.map(field=>[field,sortedStats(transactionStageSamples[field])]))},
     request_lifecycle:{sample_rate:Number(process.env.PERFORMANCE_REQUEST_LIFECYCLE_SAMPLE_RATE??0),scenarios:Object.fromEntries(Object.entries(requestLifecycleSamples).map(([name,fields])=>[name,Object.fromEntries(Object.entries(fields).map(([field,values])=>[field,sortedStats(values)]))]))},
     chat_poll_stages:{sample_rate:Number(process.env.PERFORMANCE_CHAT_POLL_STAGE_SAMPLE_RATE??0),cache:chatPollCache,stages:Object.fromEntries(Object.entries(chatPollStageSamples).map(([field,values])=>[field,sortedStats(values)]))},
-    entitlement_cache:{sample_rate:Number(process.env.PERFORMANCE_ENTITLEMENT_CACHE_SAMPLE_RATE??0),ttl_ms:Number(process.env.ENT_CACHE_MS??0),lookups:{hit:entitlementCache.hit,miss:entitlementCache.miss,error:entitlementCache.error},invalidations:{workspace:entitlementCache.invalidate_workspace,all:entitlementCache.invalidate_all},database_read_ms:sortedStats(entitlementCache.read_ms)},
+    entitlement_cache:{sample_rate:Number(process.env.PERFORMANCE_ENTITLEMENT_CACHE_SAMPLE_RATE??0),ttl_ms:Number(process.env.ENT_CACHE_MS??0),lookups:{hit:entitlementCache.hit,miss:entitlementCache.miss,error:entitlementCache.error,miss_cached:entitlementCache.miss_cached,miss_not_cached:entitlementCache.miss_not_cached,expired:entitlementCache.expired},invalidations:{workspace:entitlementCache.invalidate_workspace,all:entitlementCache.invalidate_all},hit_age_ms:sortedStats(entitlementCache.hit_age_ms),expired_age_ms:sortedStats(entitlementCache.expired_age_ms),database_read_ms:sortedStats(entitlementCache.read_ms)},
     performance_sql_telemetry:{sample_rate:Number(process.env.PERFORMANCE_SQL_SAMPLE_RATE??0.03),writes:telemetryWrites.length,...sortedStats(telemetryWrites)},
     top_query_fingerprints:queryDiagnostics
   },null,2));
