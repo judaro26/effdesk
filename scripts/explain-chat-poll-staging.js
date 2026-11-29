@@ -11,7 +11,7 @@ if (!Number.isInteger(instance) || instance < 1 || instance > 3) throw new Error
 
 let parsed;
 try { parsed = new URL(url); } catch { throw new Error('STAGING_DATABASE_URL must be a valid PostgreSQL URL.'); }
-const dbName = decodeURIComponent(parsed.pathname.replace(/^\\//, '')).toLowerCase();
+const dbName = decodeURIComponent(parsed.pathname.replace(/^\/+/, '')).toLowerCase();
 if (!['postgres:', 'postgresql:'].includes(parsed.protocol) ||
     !parsed.hostname.toLowerCase().endsWith('.neon.tech') ||
     !parsed.hostname.toLowerCase().includes('-pooler') ||
