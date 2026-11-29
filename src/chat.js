@@ -12,7 +12,7 @@ import { emit } from './webhooks.js';
 import { autoAssignChat } from './routing.js';
 import { enqueueJob } from './jobs.js';
 import { DEFAULT_CHAT_HOURS, validateChatHours, chatHoursStatus } from './chat-hours.js';
-import { warn as logWarn, error as logError } from './log.js';
+import { warn as logWarn, error as logError, info as logInfo } from './log.js';
 
 const clean = (v, max) => String(v == null ? '' : v).replace(/\u0000/g, '').trim().slice(0, max);
 const safePageUrl = value => { try { const u = new URL(clean(value,2048)); if (!['http:','https:'].includes(u.protocol) || u.username || u.password) return null; u.search=''; u.hash=''; return u.href.slice(0,2048); } catch { return null; } };
@@ -82,19 +82,27 @@ function invalidateLiveOrgCache(orgId) {
   }
 }
 // the widget may run only where the plan includes live chat and the agents turned it on
-async function liveOrg(pool, slug) {
+async function liveOrg(pool, slug, onTiming = null) {
   const cache = cacheForPool(pool), key = String(slug || '').toLowerCase().slice(0, 60), hit = cache.get(key);
-  if (hit && Date.now() - hit.at < LIVE_ORG_CACHE_MS) return hit.value;
+  if (hit && Date.now() - hit.at < LIVE_ORG_CACHE_MS) { onTiming?.({ cache_hit: true }); return hit.value; }
   const remember = entry => {
     if (cache.size > 2000) cache.clear();
     cache.set(key, entry);
   };
+  const orgStarted = performance.now();
   const org = await orgOf(pool, key);
+  onTiming?.({ cache_hit: false, org_lookup_ms: Math.max(0, performance.now() - orgStarted) });
   if (!org) { remember({ at: Date.now(), orgId: null, value: null }); return null; }
-  if (!planHas(await getEntitlements(pool, org.id), 'live_chat')) {
+  const entitlementStarted = performance.now();
+  const entitlements = await getEntitlements(pool, org.id);
+  onTiming?.({ entitlement_lookup_ms: Math.max(0, performance.now() - entitlementStarted) });
+  if (!planHas(entitlements, 'live_chat')) {
     remember({ at: Date.now(), orgId: org.id, value: null }); return null;
   }
-  const settings = await getSettings(pool, org.id), value = settings.enabled ? { org, settings } : null;
+  const settingsStarted = performance.now();
+  const settings = await getSettings(pool, org.id);
+  onTiming?.({ settings_lookup_ms: Math.max(0, performance.now() - settingsStarted) });
+  const value = settings.enabled ? { org, settings } : null;
   remember({ at: Date.now(), orgId: org.id, value });
   return value;
 }
@@ -426,68 +434,92 @@ export async function updateChatContext(pool,env,slug,input){
  });
 }
 
+export function shouldSampleChatPollStages(env = process.env, random = Math.random) {
+  const raw = Number(env.PERFORMANCE_CHAT_POLL_STAGE_SAMPLE_RATE ?? 0);
+  const rate = Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : 0;
+  return rate > 0 && random() < rate;
+}
 export async function pollChat(pool,env,slug,number,token,after){
-  const x=await liveOrg(pool,slug);if(!x)return fail('Chat is not available.',404);
-  number=Number(number)||0;if(!tokenOk(env,x.org.id,number,token))return fail('This chat is not yours.',403);
-  return withOrg(pool,x.org.id,async c=>{
-    // One tenant-scoped SQL round trip now resolves the conversation, refreshes visitor
-    // presence, fetches recent messages + attachments, and checks agent typing.
-    const t=(await c.query(`
-      with candidates as (
-        -- Resolve each public identifier through its matching index. Keep the
-        -- historical precedence: chat number, legacy ticket number, then row id.
-        select cc.id,1 as priority
-        from chat_conversations cc
-        where cc.org_id=$1 and cc.chat_number=$2
-        union all
-        select cc.id,2 as priority
-        from tickets legacy_ticket
-        join chat_conversations cc
-          on cc.org_id=legacy_ticket.org_id and cc.source_ticket_id=legacy_ticket.id
-        where legacy_ticket.org_id=$1 and legacy_ticket.number=$2
-        union all
-        select cc.id,3 as priority
-        from chat_conversations cc
-        where cc.org_id=$1 and cc.id=$2
-      ), target as materialized (
-        select cc.id,cc.status,cc.assignee_id,u.name as assignee_name,u.email as assignee_email
-        from candidates candidate
-        join chat_conversations cc on cc.org_id=$1 and cc.id=candidate.id
-        left join "user" u on u.id=cc.assignee_id
-        order by candidate.priority
-        limit 1
-      ), heartbeat as (
-        update chat_conversations cc
-        set last_visitor_seen_at=case
-          when cc.last_visitor_seen_at is null or cc.last_visitor_seen_at<now()-interval '15 seconds' then now()
-          else cc.last_visitor_seen_at end
-        from target t
-        where cc.org_id=$1 and cc.id=t.id and t.status not in ('closed','solved')
-        returning cc.id
-      ), recent_messages as materialized (
-        select cm.id,cm.kind,cm.author_name,cm.body,cm.created_at
-        from chat_messages cm join target t on t.id=cm.conversation_id
-        where cm.org_id=$1 and cm.kind in ('requester','agent') and cm.id>$3
-        order by cm.id limit 100
-      )
-      select t.id,t.status,t.assignee_id,t.assignee_name,t.assignee_email,
-        exists(select 1 from chat_presence p where p.org_id=$1 and p.conversation_id=t.id
-          and p.user_id not like 'visitor:%' and p.typing=true and p.seen_at>now()-interval '15 seconds') as agent_typing,
-        coalesce((select jsonb_agg(jsonb_build_object(
-          'id',rm.id,'kind',rm.kind,'author_name',rm.author_name,'body',rm.body,'created_at',rm.created_at,
-          'attachments',coalesce((select jsonb_agg(jsonb_build_object(
-            'id',a.id,'filename',a.filename,'content_type',a.content_type,'size',a.size
-          ) order by a.created_at) from attachments a where a.org_id=$1 and a.chat_message_id=rm.id),'[]'::jsonb)
-        ) order by rm.id) from recent_messages rm),'[]'::jsonb) as messages,
-        hb.updated_count
-      from target t cross join (select count(*)::int as updated_count from heartbeat) hb
-    `,[x.org.id,number,Number(after)||0])).rows[0];
-    if(!t)return fail('No such chat.',404);
-    return{ok:true,ended:['closed','solved'].includes(t.status),assigned:!!t.assignee_id,
-      agentName:t.assignee_name||t.assignee_email||'',agentTyping:t.agent_typing===true,
-      messages:(t.messages||[]).map(m=>({id:Number(m.id),from:m.kind==='agent'?'agent':'you',
-        name:m.kind==='agent'?m.author_name:'',body:m.body,at:m.created_at,attachments:m.attachments||[]}))};
-  });
+  const started=performance.now(), stages={};
+  let outcome='error';
+  try {
+    const liveOrgStarted=performance.now();
+    const x=await liveOrg(pool,slug,part=>Object.assign(stages,part));
+    stages.live_org_ms=Math.max(0,performance.now()-liveOrgStarted);
+    if(!x){outcome='org_unavailable';return fail('Chat is not available.',404);}
+    number=Number(number)||0;
+    const tokenStarted=performance.now();
+    const validToken=tokenOk(env,x.org.id,number,token);
+    stages.token_validation_ms=Math.max(0,performance.now()-tokenStarted);
+    if(!validToken){outcome='invalid_token';return fail('This chat is not yours.',403);}
+    const transactionStarted=performance.now();
+    const result=await withOrg(pool,x.org.id,async c=>{
+      // One tenant-scoped SQL round trip now resolves the conversation, refreshes visitor
+      // presence, fetches recent messages + attachments, and checks agent typing.
+      const t=(await c.query(`
+        with candidates as (
+          -- Resolve each public identifier through its matching index. Keep the
+          -- historical precedence: chat number, legacy ticket number, then row id.
+          select cc.id,1 as priority
+          from chat_conversations cc
+          where cc.org_id=$1 and cc.chat_number=$2
+          union all
+          select cc.id,2 as priority
+          from tickets legacy_ticket
+          join chat_conversations cc
+            on cc.org_id=legacy_ticket.org_id and cc.source_ticket_id=legacy_ticket.id
+          where legacy_ticket.org_id=$1 and legacy_ticket.number=$2
+          union all
+          select cc.id,3 as priority
+          from chat_conversations cc
+          where cc.org_id=$1 and cc.id=$2
+        ), target as materialized (
+          select cc.id,cc.status,cc.assignee_id,u.name as assignee_name,u.email as assignee_email
+          from candidates candidate
+          join chat_conversations cc on cc.org_id=$1 and cc.id=candidate.id
+          left join "user" u on u.id=cc.assignee_id
+          order by candidate.priority
+          limit 1
+        ), heartbeat as (
+          update chat_conversations cc
+          set last_visitor_seen_at=case
+            when cc.last_visitor_seen_at is null or cc.last_visitor_seen_at<now()-interval '15 seconds' then now()
+            else cc.last_visitor_seen_at end
+          from target t
+          where cc.org_id=$1 and cc.id=t.id and t.status not in ('closed','solved')
+          returning cc.id
+        ), recent_messages as materialized (
+          select cm.id,cm.kind,cm.author_name,cm.body,cm.created_at
+          from chat_messages cm join target t on t.id=cm.conversation_id
+          where cm.org_id=$1 and cm.kind in ('requester','agent') and cm.id>$3
+          order by cm.id limit 100
+        )
+        select t.id,t.status,t.assignee_id,t.assignee_name,t.assignee_email,
+          exists(select 1 from chat_presence p where p.org_id=$1 and p.conversation_id=t.id
+            and p.user_id not like 'visitor:%' and p.typing=true and p.seen_at>now()-interval '15 seconds') as agent_typing,
+          coalesce((select jsonb_agg(jsonb_build_object(
+            'id',rm.id,'kind',rm.kind,'author_name',rm.author_name,'body',rm.body,'created_at',rm.created_at,
+            'attachments',coalesce((select jsonb_agg(jsonb_build_object(
+              'id',a.id,'filename',a.filename,'content_type',a.content_type,'size',a.size
+            ) order by a.created_at) from attachments a where a.org_id=$1 and a.chat_message_id=rm.id),'[]'::jsonb)
+          ) order by rm.id) from recent_messages rm),'[]'::jsonb) as messages,
+          hb.updated_count
+        from target t cross join (select count(*)::int as updated_count from heartbeat) hb
+      `,[x.org.id,number,Number(after)||0])).rows[0];
+      if(!t)return fail('No such chat.',404);
+      return{ok:true,ended:['closed','solved'].includes(t.status),assigned:!!t.assignee_id,
+        agentName:t.assignee_name||t.assignee_email||'',agentTyping:t.agent_typing===true,
+        messages:(t.messages||[]).map(m=>({id:Number(m.id),from:m.kind==='agent'?'agent':'you',
+          name:m.kind==='agent'?m.author_name:'',body:m.body,at:m.created_at,attachments:m.attachments||[]}))};
+    });
+    stages.tenant_transaction_ms=Math.max(0,performance.now()-transactionStarted);
+    outcome=result?.ok===false?'conversation_unavailable':'success';
+    return result;
+  } finally {
+    if(shouldSampleChatPollStages()) logInfo('chat_poll_stage_timing',{
+      ...stages,total_ms:Math.max(0,performance.now()-started),outcome
+    });
+  }
 }
 
 // Whether the visitor's widget is actively polling a dedicated conversation.
