@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { classifyBenchmarkSql, normalizeSqlForFingerprint, sanitizeSqlTemplate } from './staging-sql-diagnostics.js';
 import { getPool, withOrg } from '../src/db.js';
 import { pollChat, chatToken, agentInbox } from '../src/chat.js';
+import { logged } from '../src/log.js';
 
 const rawUrl = process.env.STAGING_DATABASE_URL;
 const orgIds = [...new Set(String(process.env.STAGING_ORG_IDS || '').split(',').map(x => x.trim()).filter(Boolean))];
@@ -46,6 +47,8 @@ const target=validateTarget(rawUrl);
 const transactionStageFields=['acquire_ms','tenant_setup_ms','application_work_ms','commit_ms','release_ms','total_ms'];
 const transactionStageSamples=Object.fromEntries(transactionStageFields.map(field=>[field,[]]));
 const transactionOutcomes={success:0,error:0};
+const requestLifecycleFields=['handler_ms','db_transactions','db_transaction_ms','db_acquire_ms','db_sql_queries','db_sql_ms','outside_db_ms'];
+const requestLifecycleSamples={benchmark_visitor_poll:Object.fromEntries(requestLifecycleFields.map(field=>[field,[]])),benchmark_agent_inbox:Object.fromEntries(requestLifecycleFields.map(field=>[field,[]]))};
 const originalConsoleLog=console.log.bind(console);
 console.log=(...args)=>{
   if(typeof args[0]==='string'){
@@ -54,6 +57,9 @@ console.log=(...args)=>{
       if(event?.event==='db_transaction_timing'){
         transactionOutcomes[event.outcome==='error'?'error':'success']++;
         for(const field of transactionStageFields){const value=Number(event[field]);if(Number.isFinite(value))transactionStageSamples[field].push(value);}
+      }
+      if(event?.event==='request_lifecycle_timing' && requestLifecycleSamples[event.fn]){
+        for(const field of requestLifecycleFields){const value=Number(event[field]);if(Number.isFinite(value))requestLifecycleSamples[event.fn][field].push(value);}
       }
     }catch{}
   }
@@ -204,8 +210,8 @@ try {
   }
 
   const scenarios=[
-    {name:'visitor poll',run:t=>pollChat(pool,syntheticEnv,t.slug,t.number,t.token,0)},
-    {name:'agent inbox',run:t=>agentInbox(pool,t.orgId,{view:'all',limit:50})}
+    {name:'visitor poll',logName:'benchmark_visitor_poll',path:'/api/chat/poll',run:t=>pollChat(pool,syntheticEnv,t.slug,t.number,t.token,0)},
+    {name:'agent inbox',logName:'benchmark_agent_inbox',path:'/api/chat/agent/inbox',run:t=>agentInbox(pool,t.orgId,{view:'all',limit:50})}
   ];
   function buildTasks(rounds) {
     const tasks=[];
@@ -224,7 +230,13 @@ try {
         const i=cursor++; if(i>=tasks.length)return;
         const task=tasks[i],at=performance.now();
         try {
-          const result=await task.scenario.run(task.target);
+          let result;
+          const requestHandler=logged(task.scenario.logName,async()=>{
+            result=await task.scenario.run(task.target);
+            return new Response(null,{status:result?.ok===false?500:200});
+          });
+          const response=await requestHandler(new Request(`https://benchmark.invalid${task.scenario.path}`),{waitUntil:promise=>{void promise.catch(()=>null);}});
+          if(response.status>=500) throw new Error(result?.error||`logged benchmark request returned HTTP ${response.status}`);
           if(result?.ok===false) throw new Error(result.error||'scenario returned an unsuccessful result');
           samples[task.scenario.name].push(performance.now()-at);
         } catch(error) {
@@ -252,6 +264,7 @@ try {
   transactionSamples.control.splice(0);
   telemetryWrites.splice(0);
   for(const values of Object.values(transactionStageSamples))values.splice(0);
+  for(const fields of Object.values(requestLifecycleSamples))for(const values of Object.values(fields))values.splice(0);
   transactionOutcomes.success=0; transactionOutcomes.error=0;
   maxSamples.total=0; maxSamples.waiting=0;
   const measuredTasks=buildTasks(settings.rounds);
@@ -306,6 +319,7 @@ try {
     rounds:measuredRounds,
     transaction_round_trips:{setup:sortedStats(transactionSamples.setup),control:sortedStats(transactionSamples.control)},
     transaction_stages:{sample_rate:Number(process.env.PERFORMANCE_DB_TRANSACTION_SAMPLE_RATE??0.03),outcomes:transactionOutcomes,...Object.fromEntries(transactionStageFields.map(field=>[field,sortedStats(transactionStageSamples[field])]))},
+    request_lifecycle:{sample_rate:Number(process.env.PERFORMANCE_REQUEST_LIFECYCLE_SAMPLE_RATE??0),scenarios:Object.fromEntries(Object.entries(requestLifecycleSamples).map(([name,fields])=>[name,Object.fromEntries(Object.entries(fields).map(([field,values])=>[field,sortedStats(values)]))]))},
     performance_sql_telemetry:{sample_rate:Number(process.env.PERFORMANCE_SQL_SAMPLE_RATE??0.03),writes:telemetryWrites.length,...sortedStats(telemetryWrites)},
     top_query_fingerprints:queryDiagnostics
   },null,2));
