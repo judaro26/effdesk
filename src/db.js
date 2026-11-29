@@ -3,6 +3,7 @@ import pg from 'pg';
 import { performance } from 'node:perf_hooks';
 import { recordSqlQuery } from './performance.js';
 import { currentRequest, info } from './log.js';
+import { shouldSampleDbTransaction, dbTransactionTiming } from './db-timing.js';
 let pool = null;
 // pg treats sslmode=require/prefer/verify-ca as verify-full and prints a security warning about it; say verify-full so the behaviour is explicit and the warning goes away
 export const explicitSsl = url => String(url).replace(/([?&]sslmode=)(require|prefer|verify-ca)(?=&|$)/, '$1verify-full');
@@ -64,10 +65,8 @@ export const makePool = url => new pg.Pool(databasePoolOptions(url, 5));
 // Sampled stage timings separate pool wait, tenant setup, application SQL/work, commit and release.
 // Request-level logs provide the end-to-end duration for comparison; SQL fingerprints provide query execution detail.
 function recordTransactionTiming(sample) {
-  const raw = Number(process.env.PERFORMANCE_DB_TRANSACTION_SAMPLE_RATE ?? 0.03);
-  const rate = Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : 0.03;
-  if (rate === 0 || Math.random() >= rate) return;
-  info('db_transaction_timing', sample);
+  if (!shouldSampleDbTransaction()) return;
+  info('db_transaction_timing', dbTransactionTiming(sample));
 }
 
 // run fn(client) in one transaction scoped to one organization: row level security then shows that organization's rows only
