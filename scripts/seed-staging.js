@@ -94,7 +94,8 @@ async function ensureBenchmarkChatFixtures(client, orgId, workspaceNumber) {
       "select count(*)::int as count from chat_messages where org_id=$1 and conversation_id=$2 and kind in ('requester','agent')",
       [orgId, fixture.rows[0].id]
     );
-    if (Number(messages.rows[0]?.count || 0) === 0) {
+    const existingMessageCount = Number(messages.rows[0]?.count || 0);
+    if (existingMessageCount < 4) {
       await client.query(
         `insert into chat_messages (org_id,conversation_id,kind,author_id,author_name,body,created_at)
          select $1,$2,
@@ -103,8 +104,8 @@ async function ensureBenchmarkChatFixtures(client, orgId, workspaceNumber) {
            case when m.n%2=0 then 'Synthetic Benchmark Agent' else 'Staging Benchmark Visitor' end,
            'Synthetic benchmark poll message ' || m.n,
            now() - ((5-m.n) || ' minutes')::interval
-         from generate_series(1,4) m(n)`,
-        [orgId, fixture.rows[0].id, agentId]
+         from generate_series($4::int + 1,4) m(n)`,
+        [orgId, fixture.rows[0].id, agentId, existingMessageCount]
       );
     }
   }
