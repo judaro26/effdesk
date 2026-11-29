@@ -44,20 +44,33 @@ function instrumentClient(client, pool) {
   };
 }
 
+// Keep the default at 10. A bounded override lets staging load tests measure
+// pool contention without changing production configuration or allowing
+// unbounded per-function connection growth.
+export function configuredDatabasePoolMax(env = process.env) {
+  const raw = env.DATABASE_POOL_MAX;
+  if (raw == null || String(raw).trim() === '') return 10;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 1 || value > 15) {
+    throw new Error('DATABASE_POOL_MAX must be an integer between 1 and 15');
+  }
+  return value;
+}
+
 // Bound time spent waiting for a pool connection so saturation fails promptly
 // instead of allowing requests to hang until the function/runtime deadline.
-export const databasePoolOptions = (url, max = 10) => ({
+export const databasePoolOptions = (url, max = configuredDatabasePoolMax()) => ({
   connectionString: explicitSsl(url),
   max,
   idleTimeoutMillis: 10000,
   connectionTimeoutMillis: 5000,
-  ssl: /localhost|127\.0\.0\.1/.test(url) ? false : { rejectUnauthorized: true }
+  ssl: /localhost|127\\.0\\.0\\.1/.test(url) ? false : { rejectUnauthorized: true }
 });
 
 export function getPool(url = process.env.DATABASE_URL) {
   if (pool) return pool;
   if (!url) throw new Error('DATABASE_URL is not set');
-  pool = new pg.Pool(databasePoolOptions(url, 10));
+  pool = new pg.Pool(databasePoolOptions(url));
   instrumentPool(pool);
   return pool;
 }
