@@ -21,6 +21,11 @@ on:
         required: true
         type: number
         default: 10
+      pool_max:
+        description: Maximum database connections per runner pool (1–15); staging experiment only
+        required: true
+        type: number
+        default: 10
 
 permissions:
   contents: read
@@ -60,6 +65,7 @@ jobs:
           STAGING_ORG_IDS: ${{ vars.STAGING_ORG_IDS }}
           STAGING_BENCH_PROFILE: ${{ inputs.profile }}
           STAGING_BENCH_CONCURRENCY: ${{ inputs.concurrency }}
+          DATABASE_POOL_MAX: ${{ inputs.pool_max }}
           BENCH_INSTANCE: ${{ matrix.instance }}
         run: node scripts/bench-chat-mixed.js --check
 
@@ -69,6 +75,7 @@ jobs:
           STAGING_ORG_IDS: ${{ vars.STAGING_ORG_IDS }}
           STAGING_BENCH_PROFILE: ${{ inputs.profile }}
           STAGING_BENCH_CONCURRENCY: ${{ inputs.concurrency }}
+          DATABASE_POOL_MAX: ${{ inputs.pool_max }}
           BENCH_INSTANCE: ${{ matrix.instance }}
           PERFORMANCE_DB_TRANSACTION_SAMPLE_RATE: '1'
         run: |

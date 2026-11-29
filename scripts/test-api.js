@@ -25,7 +25,7 @@ const acme = await auth.api.createOrganization({ body: { name: 'Acme', slug: 'ac
 const beta = await auth.api.createOrganization({ body: { name: 'Beta', slug: 'beta' }, headers: otto.headers });
 await auth.api.addMember({ body: { userId: ann.user.id, role: 'member', organizationId: acme.id } });
 await grantLicense(pool, { orgId: acme.id, actorEmail: 'owner@effdesk.test', note: 'test' });
-const call = async (who, body) => { const r = await tickets(new Request('http://x/api/tickets', { method: 'POST', headers: { 'content-type': 'application/json', cookie: who.cookie }, body: JSON.stringify(body) }), { pool, auth, mailer, env: ENV }); return { status: r.status, body: await r.json() }; };
+const call = async (who, body) => { const r = await tickets(new Request('http://x/api/tickets', { method: 'POST', headers: { 'content-type': 'application/json', cookie: who.cookie }, body: JSON.stringify(body) }), { pool, auth, mailer, env: ENV }); return { status: r.status, body: await r.json(), retryAfter: r.headers.get('retry-after') }; };
 const A = (who, action, extra = {}) => call(who, { orgId: acme.id, action, ...extra }), B = (who, action, extra = {}) => call(who, { orgId: beta.id, action, ...extra });
 // Customer self-service sandbox provisioning is restricted to Pro owners/admins.
 const beforeSandbox = await A(olivia, 'sandbox-get');
@@ -40,7 +40,7 @@ check('the environment page identifies the linked sandbox', (await A(olivia, 'sa
 check('the sandbox inherits the production feature entitlements', (await call(olivia, { orgId: sandboxOrg.id, action: 'sandbox-get' })).body.environment === 'sandbox' && (await call(olivia, { orgId: sandboxOrg.id, action: 'init' })).body.features.includes('sandbox'));
 check('a sandbox cannot provision a nested sandbox', (await call(olivia, { orgId: sandboxOrg.id, action: 'sandbox-create' })).status === 409);
 await A(olivia, 'mail-save', { inbox: 'acme', replyMode: 'ticket' });
-const api = async (token, method, path, body) => { const r = await apiV1(new Request('https://x.test/api/v1' + path, { method, headers: { ...(token ? { authorization: 'Bearer ' + token } : {}), 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }), { pool, mailer, env: ENV }); return { status: r.status, body: await r.json() }; };
+const api = async (token, method, path, body) => { const r = await apiV1(new Request('https://x.test/api/v1' + path, { method, headers: { ...(token ? { authorization: 'Bearer ' + token } : {}), 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }), { pool, mailer, env: ENV }); return { status: r.status, body: await r.json(), retryAfter: r.headers.get('retry-after') }; };
 check('only an admin on a plan with the API can make tokens', (await A(ann, 'token-create', { name: 'x' })).status === 403 && (await B(otto, 'token-create', { name: 'x' })).status === 402 && (await A(olivia, 'token-create', { name: '' })).status === 400);
 const tk = await A(olivia, 'token-create', { name: 'Zapier' });
 check('a token is shown once, looks right, and the list shows only its start', tk.status === 200 && /^effk\.[^.]+\.[\w-]{40}$/.test(tk.body.token) && !JSON.stringify((await A(olivia, 'tokens-list')).body).includes(tk.body.token) && (await A(olivia, 'tokens-list')).body.tokens[0].prefix.length === 6);
@@ -72,8 +72,19 @@ check('a ticket can be updated', p.status === 200 && p.body.ticket.priority === 
 const d = (await A(olivia, 'get', { number: 1 })).body; check('the desk shows the API as the author', d.messages.some(m => /API: Zapier/.test(m.author_name)));
 check('another organization\'s ticket numbers are not reachable with this token', (await api(T, 'GET', '/tickets/2')).status === 404 && (await api(T, 'DELETE', '/tickets/1')).status === 405 && (await api(T, 'GET', '/users')).status === 404);
 const tk2 = await A(olivia, 'token-create', { name: 'Rate limit test' });
-const burst = []; for (let i = 0; i < 301; i++) burst.push(await api(tk2.body.token, 'GET', '/tickets/99'));
+const realDateNow = Date.now;
+let burst, retry;
+try {
+  // Keep every request in one fixed-window bucket; otherwise a burst that
+  // straddles a minute boundary can legitimately be split across two windows.
+  Date.now = () => 1_800_000_000_000;
+  burst = [];
+  for (let i = 0; i < 301; i++) burst.push(await api(tk2.body.token, 'GET', '/tickets/99'));
+  retry = await api(tk2.body.token, 'GET', '/tickets/99');
+} finally {
+  Date.now = realDateNow;
+}
 check('REST API tokens are limited to 300 requests per minute', burst.slice(0, 300).every(x => x.status === 404) && burst[300].status === 429);
-check('rate-limit response tells integrations when to retry', (await api(tk2.body.token, 'GET', '/tickets/99')).status === 429);
+check('rate-limit response tells integrations when to retry', retry.status === 429 && retry.retryAfter === '60');
 check('a revoked token stops working at once', (await A(olivia, 'token-delete', { id: tk.body.id })).status === 200 && (await api(T, 'GET', '/tickets')).status === 401);
 done();
