@@ -85,51 +85,27 @@ function recordTransactionTiming(sample) {
 }
 
 // run fn(client) in one transaction scoped to one organization: row level security then shows that organization's rows only
-export async function withOrg(pool, orgId, fn) {
+async function withOrgClient(c, orgId, fn, totalStarted, acquireMs) {
   if (!orgId || typeof orgId !== 'string') throw new Error('An organization id is required');
-  const totalStarted = performance.now();
-  let acquireMs = 0, setupMs = 0, workMs = 0, commitMs = 0, releaseMs = 0;
-  const acquireStarted = performance.now();
-  const c = await pool.connect();
-  acquireMs = performance.now() - acquireStarted;
-  let transactionStarted = false;
-  let destroyConnection = null;
-  let outcome = 'success';
+  let setupMs = 0, workMs = 0, commitMs = 0, releaseMs = 0;
+  let transactionStarted = false, destroyConnection = null, outcome = 'success';
   try {
-    // Keep BEGIN + tenant context in one network round trip. If this combined
-    // command fails, its transaction state is uncertain, so discard the client.
     const setupStarted = performance.now();
     await c.query("begin; select set_config('app.org_id', " + c.escapeLiteral(orgId) + ", true)");
     setupMs = performance.now() - setupStarted;
     transactionStarted = true;
     const workStarted = performance.now();
     let result;
-    try { result = await fn(c); }
-    finally { workMs = performance.now() - workStarted; }
+    try { result = await fn(c); } finally { workMs = performance.now() - workStarted; }
     try {
       const commitStarted = performance.now();
-      try { await c.query('commit'); }
-      finally { commitMs = performance.now() - commitStarted; }
-    } catch (error) {
-      // A failed COMMIT has an ambiguous server-side outcome. Never return this
-      // client to the pool, even if a subsequent rollback appears to succeed.
-      destroyConnection = error;
-      throw error;
-    }
+      try { await c.query('commit'); } finally { commitMs = performance.now() - commitStarted; }
+    } catch (error) { destroyConnection = error; throw error; }
     return result;
   } catch (error) {
     outcome = 'error';
-    if (!transactionStarted) {
-      destroyConnection = error;
-    } else if (!destroyConnection) {
-      try {
-        await c.query('rollback');
-      } catch (rollbackError) {
-        // pg's release(error) destroys the client instead of pooling a possibly
-        // aborted or protocol-desynchronized connection.
-        destroyConnection = rollbackError;
-      }
-    }
+    if (!transactionStarted) destroyConnection = error;
+    else if (!destroyConnection) { try { await c.query('rollback'); } catch (rollbackError) { destroyConnection = rollbackError; } }
     throw error;
   } finally {
     const releaseStarted = performance.now();
@@ -138,4 +114,36 @@ export async function withOrg(pool, orgId, fn) {
     recordTransactionTiming({ acquire_ms: Math.round(acquireMs * 100) / 100, tenant_setup_ms: Math.round(setupMs * 100) / 100, application_work_ms: Math.round(workMs * 100) / 100, commit_ms: Math.round(commitMs * 100) / 100, release_ms: Math.round(releaseMs * 100) / 100, total_ms: Math.round((performance.now() - totalStarted) * 100) / 100, outcome });
     recordRequestDbActivity('transaction', { ms: performance.now() - totalStarted, acquire_ms: acquireMs });
   }
+}
+
+// Resolve a public workspace key before setting tenant context, then reuse the same connection.
+export async function withOrgLookup(pool, lookupSql, lookupParams, fn) {
+  if (typeof lookupSql !== 'string' || !lookupSql.trim() || typeof fn !== 'function') throw new Error('A lookup query and callback are required');
+  const totalStarted = performance.now();
+  const acquireStarted = performance.now();
+  const c = await pool.connect();
+  const acquireMs = performance.now() - acquireStarted;
+  let handedOff = false;
+  try {
+    const lookupStarted = performance.now();
+    const row = (await c.query(lookupSql, lookupParams)).rows[0] || null;
+    const lookupMs = performance.now() - lookupStarted;
+    if (!row) { c.release(); return { row: null, value: null, lookup_ms: lookupMs }; }
+    if (typeof row.id !== 'string' || !row.id) throw new Error('Workspace lookup did not return a valid organization id');
+    handedOff = true;
+    const value = await withOrgClient(c, row.id, client => fn(client, row), totalStarted, acquireMs);
+    return { row, value, lookup_ms: lookupMs };
+  } catch (error) {
+    if (!handedOff) c.release(error);
+    throw error;
+  }
+}
+
+export async function withOrg(pool, orgId, fn) {
+  if (!orgId || typeof orgId !== 'string') throw new Error('An organization id is required');
+  const totalStarted = performance.now();
+  const acquireStarted = performance.now();
+  const c = await pool.connect();
+  const acquireMs = performance.now() - acquireStarted;
+  return withOrgClient(c, orgId, fn, totalStarted, acquireMs);
 }
