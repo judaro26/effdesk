@@ -65,46 +65,38 @@ export async function saveSettings(pool, orgId, input) {
 }
 async function orgOf(pool, slug) { return (await pool.query('select id, name, slug from "organization" where slug = $1', [String(slug || '').toLowerCase().slice(0, 60)])).rows[0] || null; }
 // Public widget configuration changes infrequently. A short per-instance cache avoids
-// repeating organization, entitlement, and settings reads on every visitor poll. Settings
-// writes invalidate it immediately; entitlement changes converge within five seconds.
+// repeating organization, entitlement, and settings reads on every visitor poll. Concurrent
+// cold requests for the same workspace share one lookup rather than stampeding the database.
+import { createSingleFlightTtlCache } from './single-flight-cache.js';
 const LIVE_ORG_CACHE_MS = 5000;
-// Keep entries scoped to their pool instance so tests or multiple runtime pools can
-// never reuse another pool's workspace/configuration result.
-const liveOrgCache = new Map();
+const liveOrgCaches = new Map();
 function cacheForPool(pool) {
-  let cache = liveOrgCache.get(pool);
-  if (!cache) { cache = new Map(); liveOrgCache.set(pool, cache); }
+  let cache = liveOrgCaches.get(pool);
+  if (!cache) { cache = createSingleFlightTtlCache({ ttlMs: LIVE_ORG_CACHE_MS, maxEntries: 2000 }); liveOrgCaches.set(pool, cache); }
   return cache;
 }
 function invalidateLiveOrgCache(orgId) {
-  for (const cache of liveOrgCache.values()) {
-    for (const [key, entry] of cache) if (entry.orgId === orgId) cache.delete(key);
-  }
+  for (const cache of liveOrgCaches.values()) cache.invalidate(entry => entry?.orgId === orgId);
 }
 // the widget may run only where the plan includes live chat and the agents turned it on
 async function liveOrg(pool, slug, onTiming = null) {
-  const cache = cacheForPool(pool), key = String(slug || '').toLowerCase().slice(0, 60), hit = cache.get(key);
-  if (hit && Date.now() - hit.at < LIVE_ORG_CACHE_MS) { onTiming?.({ cache_hit: true }); return hit.value; }
-  const remember = entry => {
-    if (cache.size > 2000) cache.clear();
-    cache.set(key, entry);
-  };
-  const orgStarted = performance.now();
-  const org = await orgOf(pool, key);
-  onTiming?.({ cache_hit: false, org_lookup_ms: Math.max(0, performance.now() - orgStarted) });
-  if (!org) { remember({ at: Date.now(), orgId: null, value: null }); return null; }
-  const entitlementStarted = performance.now();
-  const entitlements = await getEntitlements(pool, org.id);
-  onTiming?.({ entitlement_lookup_ms: Math.max(0, performance.now() - entitlementStarted) });
-  if (!planHas(entitlements, 'live_chat')) {
-    remember({ at: Date.now(), orgId: org.id, value: null }); return null;
-  }
-  const settingsStarted = performance.now();
-  const settings = await getSettings(pool, org.id);
-  onTiming?.({ settings_lookup_ms: Math.max(0, performance.now() - settingsStarted) });
-  const value = settings.enabled ? { org, settings } : null;
-  remember({ at: Date.now(), orgId: org.id, value });
-  return value;
+  const key = String(slug || '').toLowerCase().slice(0, 60), cache = cacheForPool(pool);
+  const result = await cache.get(key, async () => {
+    const orgStarted = performance.now();
+    const org = await orgOf(pool, key);
+    const timings = { org_lookup_ms: Math.max(0, performance.now() - orgStarted) };
+    if (!org) return { orgId: null, value: null, timings };
+    const entitlementStarted = performance.now();
+    const entitlements = await getEntitlements(pool, org.id);
+    timings.entitlement_lookup_ms = Math.max(0, performance.now() - entitlementStarted);
+    if (!planHas(entitlements, 'live_chat')) return { orgId: org.id, value: null, timings };
+    const settingsStarted = performance.now();
+    const settings = await getSettings(pool, org.id);
+    timings.settings_lookup_ms = Math.max(0, performance.now() - settingsStarted);
+    return { orgId: org.id, value: settings.enabled ? { org, settings } : null, timings };
+  });
+  onTiming?.({ cache_hit: result.status === 'hit', cache_shared: result.status === 'shared', ...(result.status === 'miss' ? result.value.timings : {}) });
+  return result.value.value;
 }
 export async function publicConfig(pool, slug, nowMs = Date.now()) {
   const x = await liveOrg(pool, slug);
@@ -450,7 +442,7 @@ export async function pollChat(pool,env,slug,number,token,after){
     number=Number(number)||0;
     const tokenStarted=performance.now();
     const validToken=tokenOk(env,x.org.id,number,token);
-    stages.token_validation_ms=Math.max(0,performance.now()-tokenStarted);
+    stages.signature_check_ms=Math.max(0,performance.now()-tokenStarted);
     if(!validToken){outcome='invalid_token';return fail('This chat is not yours.',403);}
     const transactionStarted=performance.now();
     const result=await withOrg(pool,x.org.id,async c=>{
