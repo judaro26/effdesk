@@ -433,13 +433,28 @@ export async function pollChat(pool,env,slug,number,token,after){
     // One tenant-scoped SQL round trip now resolves the conversation, refreshes visitor
     // presence, fetches recent messages + attachments, and checks agent typing.
     const t=(await c.query(`
-      with target as materialized (
-        select cc.id,cc.status,cc.assignee_id,u.name as assignee_name,u.email as assignee_email
+      with candidates as (
+        -- Resolve each public identifier through its matching index. Keep the
+        -- historical precedence: chat number, legacy ticket number, then row id.
+        select cc.id,1 as priority
         from chat_conversations cc
-        left join tickets legacy_ticket on legacy_ticket.org_id=cc.org_id and legacy_ticket.id=cc.source_ticket_id
+        where cc.org_id=$1 and cc.chat_number=$2
+        union all
+        select cc.id,2 as priority
+        from tickets legacy_ticket
+        join chat_conversations cc
+          on cc.org_id=legacy_ticket.org_id and cc.source_ticket_id=legacy_ticket.id
+        where legacy_ticket.org_id=$1 and legacy_ticket.number=$2
+        union all
+        select cc.id,3 as priority
+        from chat_conversations cc
+        where cc.org_id=$1 and cc.id=$2
+      ), target as materialized (
+        select cc.id,cc.status,cc.assignee_id,u.name as assignee_name,u.email as assignee_email
+        from candidates candidate
+        join chat_conversations cc on cc.org_id=$1 and cc.id=candidate.id
         left join "user" u on u.id=cc.assignee_id
-        where cc.org_id=$1 and (cc.chat_number=$2 or legacy_ticket.number=$2 or cc.id=$2)
-        order by (cc.chat_number=$2) desc,(legacy_ticket.number=$2) desc
+        order by candidate.priority
         limit 1
       ), heartbeat as (
         update chat_conversations cc
