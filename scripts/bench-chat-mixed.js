@@ -12,6 +12,8 @@ const profile = String(process.env.STAGING_BENCH_PROFILE || 'smoke').toLowerCase
 // Each independent runner receives a stable fixture slot so concurrent instances never
 // heartbeat the same visitor conversations. Single-instance runs use slot 1.
 const benchInstance = Number(process.env.BENCH_INSTANCE || 1);
+const runRotation = Number(process.env.GITHUB_RUN_ID || 0) % 3;
+const fixtureSlot = ((benchInstance - 1 + runRotation) % 3) + 1;
 const profiles = { smoke: { concurrency: 5, rounds: 2 }, standard: { concurrency: 15, rounds: 3 }, stress: { concurrency: 30, rounds: 3 } };
 const baseSettings = profiles[profile];
 const concurrencyOverride = process.env.STAGING_BENCH_CONCURRENCY == null ? null : Number(process.env.STAGING_BENCH_CONCURRENCY);
@@ -124,6 +126,32 @@ pool.connect=function(...args){
   });
 };
 const maxSamples={total:0,waiting:0};
+const databaseWaitSamples=new Map();
+let databaseWaitSampleCount=0;
+let databaseWaitSampleErrors=0;
+let databaseWaitSampling=false;
+async function sampleDatabaseWaits() {
+  if(databaseWaitSampling)return;
+  databaseWaitSampling=true;
+  try {
+    // Sample other sessions in this database, not this observer query itself.
+    // Neon roles may restrict pg_stat_activity visibility; record that explicitly.
+    const result=await pool.query(`select coalesce(wait_event_type,'none') as wait_event_type,
+      coalesce(wait_event,'none') as wait_event, coalesce(state,'unknown') as state,
+      count(*)::int as sessions
+      from pg_stat_activity
+      where datname=current_database() and pid<>pg_backend_pid()
+      group by 1,2,3`);
+    databaseWaitSampleCount++;
+    for(const row of result.rows){
+      const key=[row.wait_event_type,row.wait_event,row.state].join('|');
+      databaseWaitSamples.set(key,(databaseWaitSamples.get(key)||0)+Number(row.sessions||0));
+    }
+  } catch(error) {
+    databaseWaitSampleErrors++;
+    if(databaseWaitSampleErrors===1) console.warn(JSON.stringify({event:'database_wait_sampling_unavailable',error:String(error?.message||error).slice(0,240)}));
+  } finally { databaseWaitSampling=false; }
+}
 const syntheticEnv={EMAIL_TOKEN_SECRET:'effdesk-staging-mixed-chat-benchmark-only-secret-v1'};
 const targets=[];
 try {
@@ -132,12 +160,12 @@ try {
     if(!org?.slug) throw new Error('Missing seeded staging workspace slug for '+orgId);
     // Require one distinct active conversation per runner slot in every workspace.
     // OFFSET is deterministic because the seed data is ordered by conversation id.
-    const chat=await withOrg(pool,orgId,async c=>(await c.query("select chat_number from chat_conversations where org_id=$1 and visitor_key like 'stg-visitor-%' and status in ('open','pending','on_hold') and chat_number is not null order by id offset $2 limit 1",[orgId,benchInstance-1])).rows[0]||null);
+    const chat=await withOrg(pool,orgId,async c=>(await c.query("select chat_number from chat_conversations where org_id=$1 and visitor_key like 'stg-visitor-%' and status in ('open','pending','on_hold') and chat_number is not null order by id offset $2 limit 1",[orgId,fixtureSlot-1])).rows[0]||null);
     if(!chat?.chat_number) throw new Error(`No active synthetic visitor conversation for benchmark instance ${benchInstance} in ${orgId}; seed at least ${benchInstance} active synthetic chats per workspace.`);
     targets.push({orgId,slug:org.slug,number:Number(chat.chat_number),token:chatToken(syntheticEnv,orgId,chat.chat_number)});
   }
   if(process.argv.includes('--check')) {
-    console.log(JSON.stringify({message:'Mixed Live Chat benchmark staging target and fixtures are safe.',instance:benchInstance,workspaces:targets.length,distinct_fixture_slot:benchInstance}));
+    console.log(JSON.stringify({message:'Mixed Live Chat benchmark staging target and fixtures are safe.',instance:benchInstance,workspaces:targets.length,distinct_fixture_slot:fixtureSlot,fixture_rotation:runRotation}));
     await pool.end();
     process.exit(0);
   }
@@ -196,7 +224,12 @@ try {
   const measuredTasks=buildTasks(settings.rounds);
   const measuredRounds=[];
   const measuredResults=[];
-  const sampler=setInterval(()=>{maxSamples.total=Math.max(maxSamples.total,pool.totalCount);maxSamples.waiting=Math.max(maxSamples.waiting,pool.waitingCount);},5);
+  const sampler=setInterval(()=>{
+    maxSamples.total=Math.max(maxSamples.total,pool.totalCount);
+    maxSamples.waiting=Math.max(maxSamples.waiting,pool.waitingCount);
+  },5);
+  // Low-frequency DB-wide wait sampling is diagnostic only and never blocks workload tasks.
+  const waitSampler=setInterval(()=>{void sampleDatabaseWaits();},250);
   const startAt=Number(process.env.STAGING_BENCH_START_AT_MS||0);
   if(startAt>Date.now()) await new Promise(resolve=>setTimeout(resolve,startAt-Date.now()));
   const started=performance.now();
@@ -214,7 +247,7 @@ try {
         scenarios:summarize(result.samples,result.failures)
       });
     }
-  } finally { clearInterval(sampler); }
+  } finally { clearInterval(sampler); clearInterval(waitSampler); }
   const elapsed=performance.now()-started;
   const aggregateSamples=Object.fromEntries(scenarios.map(s=>[s.name,measuredResults.flatMap(r=>r.samples[s.name])]));
   const aggregateFailures=Object.fromEntries(scenarios.map(s=>[s.name,measuredResults.reduce((sum,r)=>sum+r.failures[s.name],0)]));
@@ -231,10 +264,11 @@ try {
     runner:{name:process.env.RUNNER_NAME||null,os:process.env.RUNNER_OS||process.platform,arch:process.env.RUNNER_ARCH||process.arch,node:process.version,job:process.env.GITHUB_JOB||null,run_id:process.env.GITHUB_RUN_ID||null,run_attempt:process.env.GITHUB_RUN_ATTEMPT||null},
     target:{host:target.host,database:target.dbName},
     workload:'mixed visitor polls and agent inbox refreshes; visitor polls update last_visitor_seen_at at most once per 15 seconds',
-    profile,benchmark_instance:benchInstance,distinct_fixture_slot:benchInstance,workspaces:targets.length,concurrency:settings.concurrency,
+    profile,benchmark_instance:benchInstance,distinct_fixture_slot:fixtureSlot,fixture_rotation:runRotation,workspaces:targets.length,concurrency:settings.concurrency,
     warmup:{requests:warmupTasks.length,elapsed_ms:round(warmupElapsed),failures:warmupFailures},
     measured:{rounds:settings.rounds,requests:totalRequests,elapsed_ms:round(elapsed),requests_per_second:round(totalRequests/Math.max(elapsed,1)*1000),failures:totalFailures},
     pool:{max:pool.options.max,max_total_sampled:maxSamples.total,max_waiting_sampled:maxSamples.waiting,connection_acquire_ms:sortedStats(connectWait),connection_lease_ms:sortedStats(connectionLease)},
+    database_waits:{sampling_interval_ms:250,samples:databaseWaitSampleCount,sampling_errors:databaseWaitSampleErrors,aggregated_session_observations:[...databaseWaitSamples.entries()].map(([key,session_observations])=>{const [wait_event_type,wait_event,state]=key.split('|');return{wait_event_type,wait_event,state,session_observations};}).sort((a,b)=>b.session_observations-a.session_observations)},
     scenarios:aggregateScenarios,
     rounds:measuredRounds,
     transaction_round_trips:{setup:sortedStats(transactionSamples.setup),control:sortedStats(transactionSamples.control)},
