@@ -33,6 +33,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Validate diagnostic script syntax
+        run: node --check scripts/explain-chat-poll-staging.js
+
       - name: Explain exact visitor poll query on staging
         env:
           STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
