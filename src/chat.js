@@ -480,12 +480,17 @@ export async function pollChat(pool,env,slug,number,token,after){
           order by candidate.priority
           limit 1
         ), heartbeat as (
+          -- Avoid a no-op UPDATE on every poll. Even when the timestamp is still
+          -- fresh, UPDATE takes a row lock and creates a new tuple; concurrent
+          -- polls for the same conversation then queue behind one another.
+          -- Only write when the 15-second presence window actually needs renewal.
           update chat_conversations cc
-          set last_visitor_seen_at=case
-            when cc.last_visitor_seen_at is null or cc.last_visitor_seen_at<now()-interval '15 seconds' then now()
-            else cc.last_visitor_seen_at end
+          set last_visitor_seen_at=now()
           from target t
-          where cc.org_id=$1 and cc.id=t.id and t.status not in ('closed','solved')
+          where cc.org_id=$1 and cc.id=t.id
+            and t.status not in ('closed','solved')
+            and (cc.last_visitor_seen_at is null
+              or cc.last_visitor_seen_at<now()-interval '15 seconds')
           returning cc.id
         ), recent_messages as materialized (
           select cm.id,cm.kind,cm.author_name,cm.body,cm.created_at
