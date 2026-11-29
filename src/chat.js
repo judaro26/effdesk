@@ -6,7 +6,7 @@ import net from 'node:net';
 import { withOrg } from './db.js';
 import { MAX_UPLOAD, saveChatUpload, readFile, cleanName } from './attachments.js';
 import { createTicket } from './tickets.js';
-import { getEntitlements } from './billing.js';
+import { getEntitlements, onEntitlementsInvalidated } from './billing.js';
 import { has as planHas } from './plans.js';
 import { emit } from './webhooks.js';
 import { autoAssignChat } from './routing.js';
@@ -76,8 +76,15 @@ function cacheForPool(pool) {
   return cache;
 }
 function invalidateLiveOrgCache(orgId) {
-  for (const cache of liveOrgCaches.values()) cache.invalidate(entry => entry?.orgId === orgId);
+  for (const cache of liveOrgCaches.values()) {
+    if (orgId) cache.invalidate(entry => entry?.orgId === orgId);
+    else cache.clear();
+  }
 }
+// Billing changes must also invalidate the derived public workspace result, not
+// just the entitlement cache. This is process-local; other server instances
+// converge through the existing short TTL.
+onEntitlementsInvalidated(invalidateLiveOrgCache);
 // the widget may run only where the plan includes live chat and the agents turned it on
 async function liveOrg(pool, slug, onTiming = null) {
   const key = String(slug || '').toLowerCase().slice(0, 60), cache = cacheForPool(pool);
