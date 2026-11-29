@@ -155,17 +155,50 @@ async function sampleDatabaseWaits() {
 const syntheticEnv={EMAIL_TOKEN_SECRET:'effdesk-staging-mixed-chat-benchmark-only-secret-v1'};
 const targets=[];
 try {
+  const checkAllFixtures=process.argv.includes('--check-all-fixtures');
+  const fixtureSlots=checkAllFixtures?[1,2,3]:[fixtureSlot];
+  const fixtureErrors=[];
   for (const orgId of orgIds) {
     const org=(await pool.query('select slug from "organization" where id=$1',[orgId])).rows[0];
-    if(!org?.slug) throw new Error('Missing seeded staging workspace slug for '+orgId);
-    // Require one distinct active conversation per runner slot in every workspace.
-    // OFFSET is deterministic because the seed data is ordered by conversation id.
-    const chat=await withOrg(pool,orgId,async c=>(await c.query("select chat_number from chat_conversations where org_id=$1 and visitor_key like 'stg-visitor-%' and status in ('open','pending','on_hold') and chat_number is not null order by id offset $2 limit 1",[orgId,fixtureSlot-1])).rows[0]||null);
-    if(!chat?.chat_number) throw new Error(`No active synthetic visitor conversation for benchmark instance ${benchInstance} in ${orgId}; seed at least ${benchInstance} active synthetic chats per workspace.`);
-    targets.push({orgId,slug:org.slug,number:Number(chat.chat_number),token:chatToken(syntheticEnv,orgId,chat.chat_number)});
+    if(!org?.slug) {
+      fixtureErrors.push(`Missing seeded staging workspace slug for ${orgId}`);
+      continue;
+    }
+    for(const slot of fixtureSlots) {
+      const visitorKey=`stg-visitor-${orgId}-benchmark-${slot}`;
+      const fixture=await withOrg(pool,orgId,async client=>(await client.query(
+        `select cc.id,cc.chat_number,(count(cm.id) filter (where cm.kind in ('requester','agent')))::int as message_count
+         from chat_conversations cc
+         left join chat_messages cm on cm.org_id=cc.org_id and cm.conversation_id=cc.id
+         where cc.org_id=$1 and cc.visitor_key=$2
+           and cc.status in ('open','pending','on_hold') and cc.chat_number is not null
+         group by cc.id,cc.chat_number
+         order by cc.id desc limit 1`,
+        [orgId,visitorKey]
+      )).rows[0]||null);
+      if(!fixture) {
+        fixtureErrors.push(`workspace=${orgId} slot=${slot}: active benchmark visitor fixture missing (${visitorKey})`);
+        continue;
+      }
+      if(Number(fixture.message_count)<4) {
+        fixtureErrors.push(`workspace=${orgId} slot=${slot}: expected at least 4 requester/agent messages, found ${fixture.message_count}`);
+        continue;
+      }
+      if(!checkAllFixtures) {
+        targets.push({orgId,slug:org.slug,number:Number(fixture.chat_number),token:chatToken(syntheticEnv,orgId,fixture.chat_number)});
+      }
+    }
+  }
+  if(fixtureErrors.length) {
+    throw new Error(`Staging benchmark fixture preflight failed (${fixtureErrors.length} issue(s)):\\n- ${fixtureErrors.join('\\n- ')}\\nRe-run the Seed synthetic staging workspaces workflow, then retry.`);
+  }
+  if(checkAllFixtures) {
+    console.log(JSON.stringify({message:'All benchmark fixtures are ready for three independent instances.',workspaces:orgIds.length,fixture_slots:[1,2,3],fixtures_verified:orgIds.length*3}));
+    await pool.end();
+    process.exit(0);
   }
   if(process.argv.includes('--check')) {
-    console.log(JSON.stringify({message:'Mixed Live Chat benchmark staging target and fixtures are safe.',instance:benchInstance,workspaces:targets.length,distinct_fixture_slot:fixtureSlot,fixture_rotation:runRotation}));
+    console.log(JSON.stringify({message:'Mixed Live Chat benchmark staging target and fixtures are safe.',instance:benchInstance,workspaces:targets.length,distinct_fixture_slot:fixtureSlot,fixture_rotation:runRotation,fixtures_require_four_messages:true}));
     await pool.end();
     process.exit(0);
   }
