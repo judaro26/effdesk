@@ -104,7 +104,9 @@ jobs:
           STAGING_BENCH_CONCURRENCY: ${{ inputs.concurrency }}
           DATABASE_POOL_MAX: ${{ inputs.pool_max }}
           BENCH_INSTANCE: ${{ matrix.instance }}
+          # Full-fidelity SQL and transaction timing is limited to this staging benchmark.
           PERFORMANCE_DB_TRANSACTION_SAMPLE_RATE: '1'
+          PERFORMANCE_SQL_SAMPLE_RATE: '1'
         run: |
           set -o pipefail
           node scripts/bench-chat-mixed.js 2>&1 | tee "multi-instance-chat-${BENCH_INSTANCE}.log"
