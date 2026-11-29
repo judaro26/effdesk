@@ -104,6 +104,8 @@ jobs:
           STAGING_BENCH_CONCURRENCY: ${{ inputs.concurrency }}
           DATABASE_POOL_MAX: ${{ inputs.pool_max }}
           BENCH_INSTANCE: ${{ matrix.instance }}
+          # Match Netlify's production entitlement cache without enabling unrelated NETLIFY runtime behavior.
+          ENT_CACHE_MS: '10000'
           # Full-fidelity SQL and transaction timing is limited to this staging benchmark.
           PERFORMANCE_DB_TRANSACTION_SAMPLE_RATE: '1'
           PERFORMANCE_SQL_SAMPLE_RATE: '1'
