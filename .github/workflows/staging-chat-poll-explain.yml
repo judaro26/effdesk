@@ -1,0 +1,40 @@
+name: Staging visitor poll query plan
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_staging:
+        description: Confirm this runs only against the dedicated synthetic staging database
+        required: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: effdesk-staging-chat-poll-explain
+  cancel-in-progress: false
+
+jobs:
+  explain-visitor-poll:
+    if: ${{ inputs.confirm_staging == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Explain exact visitor poll query on staging
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          BENCH_INSTANCE: "1"
+        run: node scripts/explain-chat-poll-staging.js
