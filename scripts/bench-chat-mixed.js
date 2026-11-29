@@ -50,7 +50,7 @@ const transactionOutcomes={success:0,error:0};
 const requestLifecycleFields=['handler_ms','db_transactions','db_transaction_ms','db_acquire_ms','db_sql_queries','db_sql_ms','outside_db_ms'];
 const requestLifecycleSamples={benchmark_visitor_poll:Object.fromEntries(requestLifecycleFields.map(field=>[field,[]])),benchmark_agent_inbox:Object.fromEntries(requestLifecycleFields.map(field=>[field,[]]))};
 const chatPollStageFields=['live_org_ms','cache_hit','cache_shared','org_lookup_ms','entitlement_lookup_ms','settings_lookup_ms','hmac_check_ms','tenant_transaction_ms','total_ms'];
-const chatPollStageSamples=Object.fromEntries(chatPollStageFields.filter(field=>field!=='cache_hit').map(field=>[field,[]]));
+const chatPollStageSamples=Object.fromEntries(chatPollStageFields.filter(field=>!['cache_hit','cache_shared'].includes(field)).map(field=>[field,[]]));
 const chatPollCache={hit:0,shared:0,miss:0};
 const originalConsoleLog=console.log.bind(console);
 console.log=(...args)=>{
