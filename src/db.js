@@ -1,7 +1,8 @@
 // src/db.js: THE DATABASE (Neon Postgres). One pool per function instance; use the POOLED connection string (host with -pooler) in production.
 import pg from 'pg';
+import { performance } from 'node:perf_hooks';
 import { recordSqlQuery } from './performance.js';
-import { currentRequest } from './log.js';
+import { currentRequest, info } from './log.js';
 let pool = null;
 // pg treats sslmode=require/prefer/verify-ca as verify-full and prints a security warning about it; say verify-full so the behaviour is explicit and the warning goes away
 export const explicitSsl = url => String(url).replace(/([?&]sslmode=)(require|prefer|verify-ca)(?=&|$)/, '$1verify-full');
@@ -60,20 +61,40 @@ export function getPool(url = process.env.DATABASE_URL) {
   return pool;
 }
 export const makePool = url => new pg.Pool(databasePoolOptions(url, 5));
+// Sampled stage timings separate pool wait, tenant setup, application SQL/work, commit and release.
+// Request-level logs provide the end-to-end duration for comparison; SQL fingerprints provide query execution detail.
+function recordTransactionTiming(sample) {
+  const raw = Number(process.env.PERFORMANCE_DB_TRANSACTION_SAMPLE_RATE ?? 0.03);
+  const rate = Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : 0.03;
+  if (rate === 0 || Math.random() >= rate) return;
+  info('db_transaction_timing', sample);
+}
+
 // run fn(client) in one transaction scoped to one organization: row level security then shows that organization's rows only
 export async function withOrg(pool, orgId, fn) {
   if (!orgId || typeof orgId !== 'string') throw new Error('An organization id is required');
+  const totalStarted = performance.now();
+  let acquireMs = 0, setupMs = 0, workMs = 0, commitMs = 0, releaseMs = 0;
+  const acquireStarted = performance.now();
   const c = await pool.connect();
+  acquireMs = performance.now() - acquireStarted;
   let transactionStarted = false;
   let destroyConnection = null;
+  let outcome = 'success';
   try {
     // Keep BEGIN + tenant context in one network round trip. If this combined
     // command fails, its transaction state is uncertain, so discard the client.
+    const setupStarted = performance.now();
     await c.query("begin; select set_config('app.org_id', " + c.escapeLiteral(orgId) + ", true)");
+    setupMs = performance.now() - setupStarted;
     transactionStarted = true;
+    const workStarted = performance.now();
     const result = await fn(c);
+    workMs = performance.now() - workStarted;
     try {
+      const commitStarted = performance.now();
       await c.query('commit');
+      commitMs = performance.now() - commitStarted;
     } catch (error) {
       // A failed COMMIT has an ambiguous server-side outcome. Never return this
       // client to the pool, even if a subsequent rollback appears to succeed.
@@ -82,6 +103,7 @@ export async function withOrg(pool, orgId, fn) {
     }
     return result;
   } catch (error) {
+    outcome = 'error';
     if (!transactionStarted) {
       destroyConnection = error;
     } else if (!destroyConnection) {
@@ -95,6 +117,9 @@ export async function withOrg(pool, orgId, fn) {
     }
     throw error;
   } finally {
+    const releaseStarted = performance.now();
     c.release(destroyConnection || undefined);
+    releaseMs = performance.now() - releaseStarted;
+    recordTransactionTiming({ acquire_ms: Math.round(acquireMs * 100) / 100, tenant_setup_ms: Math.round(setupMs * 100) / 100, application_work_ms: Math.round(workMs * 100) / 100, commit_ms: Math.round(commitMs * 100) / 100, release_ms: Math.round(releaseMs * 100) / 100, total_ms: Math.round((performance.now() - totalStarted) * 100) / 100, outcome });
   }
 }
