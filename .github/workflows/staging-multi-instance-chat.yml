@@ -109,6 +109,8 @@ jobs:
           PERFORMANCE_SQL_SAMPLE_RATE: '1'
           # Request-level aggregation is enabled only for these isolated staging benchmarks.
           PERFORMANCE_REQUEST_LIFECYCLE_SAMPLE_RATE: '1'
+          # Split visitor poll's public workspace lookup, token check, and tenant transaction.
+          PERFORMANCE_CHAT_POLL_STAGE_SAMPLE_RATE: '1'
         run: |
           set -o pipefail
           node scripts/bench-chat-mixed.js 2>&1 | tee "multi-instance-chat-${BENCH_INSTANCE}.log"
