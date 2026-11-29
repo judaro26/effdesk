@@ -7,6 +7,20 @@ on:
         description: Confirm this targets only the dedicated synthetic staging database
         required: true
         type: boolean
+      profile:
+        description: Benchmark workload profile
+        required: true
+        type: choice
+        options:
+          - smoke
+          - standard
+          - stress
+        default: stress
+      concurrency:
+        description: Concurrent tasks per independent runner (1–30)
+        required: true
+        type: number
+        default: 10
 
 permissions:
   contents: read
@@ -44,7 +58,8 @@ jobs:
         env:
           STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
           STAGING_ORG_IDS: ${{ vars.STAGING_ORG_IDS }}
-          STAGING_BENCH_PROFILE: smoke
+          STAGING_BENCH_PROFILE: ${{ inputs.profile }}
+          STAGING_BENCH_CONCURRENCY: ${{ inputs.concurrency }}
           BENCH_INSTANCE: ${{ matrix.instance }}
         run: node scripts/bench-chat-mixed.js --check
 
@@ -52,8 +67,10 @@ jobs:
         env:
           STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
           STAGING_ORG_IDS: ${{ vars.STAGING_ORG_IDS }}
-          STAGING_BENCH_PROFILE: smoke
+          STAGING_BENCH_PROFILE: ${{ inputs.profile }}
+          STAGING_BENCH_CONCURRENCY: ${{ inputs.concurrency }}
           BENCH_INSTANCE: ${{ matrix.instance }}
+          PERFORMANCE_DB_TRANSACTION_SAMPLE_RATE: '1'
         run: |
           set -o pipefail
           node scripts/bench-chat-mixed.js 2>&1 | tee "multi-instance-chat-${BENCH_INSTANCE}.log"

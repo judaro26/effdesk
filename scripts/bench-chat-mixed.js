@@ -39,6 +39,24 @@ function validateTarget(value) {
   return { host, dbName };
 }
 const target=validateTarget(rawUrl);
+// Capture the structured transaction-stage events emitted by the production withOrg wrapper.
+// The workflow sets the sample rate to 100% so these percentiles describe this controlled run.
+const transactionStageFields=['acquire_ms','tenant_setup_ms','application_work_ms','commit_ms','release_ms','total_ms'];
+const transactionStageSamples=Object.fromEntries(transactionStageFields.map(field=>[field,[]]));
+const transactionOutcomes={success:0,error:0};
+const originalConsoleLog=console.log.bind(console);
+console.log=(...args)=>{
+  if(typeof args[0]==='string'){
+    try{
+      const event=JSON.parse(args[0]);
+      if(event?.event==='db_transaction_timing'){
+        transactionOutcomes[event.outcome==='error'?'error':'success']++;
+        for(const field of transactionStageFields){const value=Number(event[field]);if(Number.isFinite(value))transactionStageSamples[field].push(value);}
+      }
+    }catch{}
+  }
+  return originalConsoleLog(...args);
+};
 // Use the same singleton pool factory and SQL instrumentation as deployed application requests.
 const pool=getPool(rawUrl);
 const connectWait=[], connectionLease=[], leaseStarted=new WeakMap(), querySamples=new Map(), transactionSamples={setup:[],control:[]}, telemetryWrites=[], connect=pool.connect.bind(pool);
@@ -172,6 +190,8 @@ try {
   transactionSamples.setup.splice(0);
   transactionSamples.control.splice(0);
   telemetryWrites.splice(0);
+  for(const values of Object.values(transactionStageSamples))values.splice(0);
+  transactionOutcomes.success=0; transactionOutcomes.error=0;
   maxSamples.total=0; maxSamples.waiting=0;
   const measuredTasks=buildTasks(settings.rounds);
   const measuredRounds=[];
@@ -218,6 +238,7 @@ try {
     scenarios:aggregateScenarios,
     rounds:measuredRounds,
     transaction_round_trips:{setup:sortedStats(transactionSamples.setup),control:sortedStats(transactionSamples.control)},
+    transaction_stages:{sample_rate:Number(process.env.PERFORMANCE_DB_TRANSACTION_SAMPLE_RATE??0.03),outcomes:transactionOutcomes,...Object.fromEntries(transactionStageFields.map(field=>[field,sortedStats(transactionStageSamples[field])]))},
     performance_sql_telemetry:{sample_rate:Number(process.env.PERFORMANCE_SQL_SAMPLE_RATE??0.03),writes:telemetryWrites.length,...sortedStats(telemetryWrites)},
     top_query_fingerprints:queryDiagnostics
   },null,2));
