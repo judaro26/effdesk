@@ -54,6 +54,7 @@ export function requestLifecycleTiming(sample) {
   const handlerMs = Math.max(0, Number(sample.handler_ms) || 0);
   const transactionMs = Math.max(0, Number(db.transaction_ms) || 0);
   return {
+    path: String(sample.path || '/').split('?')[0].replace(/\\/(\\d+)(?=\\/|$)/g, '/:id').slice(0, 180) || '/',
     handler_ms: Math.round(handlerMs * 100) / 100,
     db_transactions: Math.max(0, Number(db.transactions) || 0),
     db_transaction_ms: Math.round(transactionMs * 100) / 100,
@@ -127,7 +128,7 @@ export function logged(name, handler) {
       res = res || new Response(null, { status: 200 });
       const status = res.status;
       log(status >= 500 && status !== 503 ? 'error' : status >= 400 ? 'warn' : 'info', 'request', { method: req.method, path: url.pathname, status, ms: sinks.now() - t0, ...s.meta, ref: (() => { try { return new URL(req.headers.get('referer') || '').host || undefined; } catch { return undefined; } })(), country: req.headers.get('x-country') || undefined });
-      if (shouldSampleRequestLifecycle(sinks.env())) info('request_lifecycle_timing', requestLifecycleTiming({ handler_ms: sinks.now() - t0, status, db: s.db }));
+      if (shouldSampleRequestLifecycle(sinks.env())) info('request_lifecycle_timing', requestLifecycleTiming({ path: url.pathname, handler_ms: sinks.now() - t0, status, db: s.db }));
     });
     try { res.headers.set('x-request-id', id); } catch { /* an immutable response keeps its headers */ }
     const metricHook = sinks.onRequest;
