@@ -320,6 +320,7 @@ try {
     target:{host:target.host,database:target.dbName},
     workload:'mixed visitor polls and agent inbox refreshes; visitor polls update last_visitor_seen_at at most once per 15 seconds',
     profile,benchmark_instance:benchInstance,distinct_fixture_slot:fixtureSlot,fixture_rotation:runRotation,workspaces:targets.length,concurrency:settings.concurrency,
+    entitlement_cache_ttl_ms:Number(process.env.ENT_CACHE_MS??0),
     warmup:{requests:warmupTasks.length,elapsed_ms:round(warmupElapsed),failures:warmupFailures},
     measured:{rounds:settings.rounds,requests:totalRequests,elapsed_ms:round(elapsed),requests_per_second:round(totalRequests/Math.max(elapsed,1)*1000),failures:totalFailures},
     pool:{max:pool.options.max,max_total_sampled:maxSamples.total,max_waiting_sampled:maxSamples.waiting,connection_acquire_ms:sortedStats(connectWait),connection_lease_ms:sortedStats(connectionLease)},
