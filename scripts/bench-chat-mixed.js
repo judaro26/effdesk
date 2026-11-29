@@ -167,7 +167,7 @@ try {
     for(const slot of fixtureSlots) {
       const visitorKey=`stg-visitor-${orgId}-benchmark-${slot}`;
       const fixture=await withOrg(pool,orgId,async client=>(await client.query(
-        `select cc.id,cc.chat_number,count(cm.id) filter (where cm.kind in ('requester','agent'))::int as message_count
+        `select cc.id,cc.chat_number,(count(cm.id) filter (where cm.kind in ('requester','agent')))::int as message_count
          from chat_conversations cc
          left join chat_messages cm on cm.org_id=cc.org_id and cm.conversation_id=cc.id
          where cc.org_id=$1 and cc.visitor_key=$2
