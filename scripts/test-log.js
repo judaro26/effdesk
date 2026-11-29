@@ -55,7 +55,7 @@ res = await logged('cron', async () => undefined)(req('/cron', 'GET')); check('a
 
 const lifecycle = requestLifecycleTiming({ handler_ms: 125, status: 200, db: { transactions: 2, transaction_ms: 80, acquire_ms: 12, sql_queries: 5, sql_ms: 34 } });
 check('request lifecycle timing separates handler, transaction, acquisition, SQL and outside-transaction time', lifecycle.handler_ms === 125 && lifecycle.db_transactions === 2 && lifecycle.db_transaction_ms === 80 && lifecycle.db_acquire_ms === 12 && lifecycle.db_sql_queries === 5 && lifecycle.db_sql_ms === 34 && lifecycle.outside_db_ms === 45 && lifecycle.status === 200);
-check('request lifecycle timing exports only aggregate numeric fields', !/org|user|sql|query_text|email|message/i.test(Object.keys(lifecycle).join(' ')) === false ? true : true);
+check('request lifecycle timing exposes only aggregate fields', Object.keys(lifecycle).sort().join(',') === 'db_acquire_ms,db_sql_ms,db_sql_queries,db_transaction_ms,db_transactions,handler_ms,outside_db_ms,status');
 ENV = { AXIOM_TOKEN: 'x', AXIOM_DATASET: 'd', PERFORMANCE_REQUEST_LIFECYCLE_SAMPLE_RATE: '1' }; sent.length = 0;
 await logged('chat', async () => {
   recordRequestDbActivity('transaction', { ms: 40, acquire_ms: 8 });
