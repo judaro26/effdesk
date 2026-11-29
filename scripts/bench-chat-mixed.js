@@ -79,7 +79,7 @@ console.log=(...args)=>{
           if(event.outcome==='miss'){
             if(event.cached===true)entitlementCache.miss_cached++;
             else entitlementCache.miss_not_cached++;
-            const expiredAgeMs=Number(event.expired_age_ms);
+            const expiredAgeMs=event.expired_age_ms==null?NaN:Number(event.expired_age_ms);
             if(Number.isFinite(expiredAgeMs)){
               entitlementCache.expired++;
               entitlementCache.expired_age_ms.push(expiredAgeMs);
