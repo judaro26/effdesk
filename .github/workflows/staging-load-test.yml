@@ -121,6 +121,8 @@ jobs:
           STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
           STAGING_ORG_IDS: ${{ vars.STAGING_ORG_IDS }}
           STAGING_BENCH_PROFILE: ${{ inputs.profile }}
+          # Match Netlify's production entitlement cache for representative chat timings.
+          ENT_CACHE_MS: '10000'
         run: node scripts/bench-chat-mixed.js
 
   multi-instance-chat:
@@ -170,6 +172,8 @@ jobs:
           STAGING_BENCH_CONCURRENCY: 10
           STAGING_BENCH_START_AT_MS: ${{ steps.start-window.outputs.start_at_ms }}
           BENCH_INSTANCE: ${{ matrix.instance }}
+          # Match Netlify's production entitlement cache for representative chat timings.
+          ENT_CACHE_MS: '10000'
           # Capture every transaction and SQL query in this staging-only diagnostic benchmark.
           # Production retains its default 3% SQL and transaction sampling rates.
           PERFORMANCE_DB_TRANSACTION_SAMPLE_RATE: '1'
