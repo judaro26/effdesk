@@ -170,6 +170,8 @@ jobs:
           STAGING_BENCH_CONCURRENCY: 10
           STAGING_BENCH_START_AT_MS: ${{ steps.start-window.outputs.start_at_ms }}
           BENCH_INSTANCE: ${{ matrix.instance }}
+          # Capture every transaction in the diagnostic benchmark; production keeps its 3% default.
+          PERFORMANCE_DB_TRANSACTION_SAMPLE_RATE: '1'
         run: |
           echo "Starting independent benchmark instance $BENCH_INSTANCE with concurrency 10"
           node scripts/bench-chat-mixed.js
