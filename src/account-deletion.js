@@ -15,7 +15,7 @@ export async function requestWorkspaceDeletion(pool, { orgId, actorId, actorEmai
     await c.query('begin');
     const org = (await c.query('select id,slug from "organization" where id=$1 for update', [String(orgId)])).rows[0];
     if (!org) { await c.query('rollback'); return fail('Workspace not found.', 404); }
-    const owner = (await c.query("select 1 from member where \"organizationId\"=$1 and \"userId\"=$2 and role='owner'", [org.id, String(actorId)])).rowCount > 0;
+    const owner = (await c.query("select 1 from member where \"organizationId\"=$1 and \"userId\"=$2 and role='owner' for update", [org.id, String(actorId)])).rowCount > 0;
     if (!owner) { await c.query('rollback'); return fail('Only a workspace owner can request deletion.', 403); }
     if (String(confirmSlug || '') !== org.slug) { await c.query('rollback'); return fail('Enter the exact workspace address to confirm deletion.', 400); }
     const billing = (await c.query('select status,paddle_subscription_id from subscriptions where org_id=$1', [org.id])).rows[0];
@@ -31,10 +31,10 @@ export async function requestWorkspaceDeletion(pool, { orgId, actorId, actorEmai
     const scheduledFor = new Date(Number(now) + DELETION_GRACE_MS);
     const id = crypto.randomUUID();
     const row = (await c.query(`insert into account_deletion_requests
-      (id,org_id,org_slug,requested_by,requested_email,scheduled_for,status)
-      values($1,$2,$3,$4,$5,$6,'requested')
+      (id,org_id,org_slug,requested_by,scheduled_for,status)
+      values($1,$2,$3,$4,$5,'requested')
       returning id,status,scheduled_for`,
-      [id, org.id, org.slug, String(actorId), String(actorEmail || '').slice(0,254), scheduledFor.toISOString()])).rows[0];
+      [id, org.id, org.slug, String(actorId), scheduledFor.toISOString()])).rows[0];
     await c.query('commit');
     return { ok: true, existing: false, request: { id: row.id, status: row.status, scheduledFor: row.scheduled_for } };
   } catch (error) {
@@ -46,13 +46,12 @@ export async function requestWorkspaceDeletion(pool, { orgId, actorId, actorEmai
 
 export async function cancelWorkspaceDeletion(pool, { orgId, actorId }) {
   if (!orgId || !actorId) return fail('Workspace and signed-in owner are required.');
-  const owner = (await pool.query("select 1 from member where \"organizationId\"=$1 and \"userId\"=$2 and role='owner'", [String(orgId), String(actorId)])).rowCount > 0;
-  if (!owner) return fail('Only a workspace owner can cancel deletion.', 403);
   const result = await pool.query(`update account_deletion_requests
     set status='cancelled',cancelled_at=now(),locked_at=null,last_error=null
     where org_id=$1 and status='requested' and scheduled_for>now()
-    returning id,status,cancelled_at`, [String(orgId)]);
-  if (!result.rowCount) return fail('There is no cancellable deletion request. Once deletion has started, it cannot be cancelled.', 409);
+      and exists (select 1 from member where "organizationId"=$1 and "userId"=$2 and role='owner')
+    returning id,status,cancelled_at`, [String(orgId), String(actorId)]);
+  if (!result.rowCount) return fail('There is no cancellable deletion request, or you are not a workspace owner. Once deletion has started, it cannot be cancelled.', 409);
   return { ok: true, request: { id: result.rows[0].id, status: result.rows[0].status, cancelledAt: result.rows[0].cancelled_at } };
 }
 
