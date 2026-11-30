@@ -6,17 +6,16 @@ import crypto from 'node:crypto';
 
 export const DELETION_GRACE_DAYS = 30;
 export const DELETION_GRACE_MS = DELETION_GRACE_DAYS * 86400000;
-
 const fail = (error, status = 400) => ({ ok: false, status, error });
 
 export async function requestWorkspaceDeletion(pool, { orgId, actorId, actorEmail, confirmSlug, now = Date.now() }) {
-  if (!orgId || !actorId) return fail('Workspace and signed-in owner are required.', 400);
+  if (!orgId || !actorId) return fail('Workspace and signed-in owner are required.');
   const c = await pool.connect();
   try {
     await c.query('begin');
     const org = (await c.query('select id,slug from "organization" where id=$1 for update', [String(orgId)])).rows[0];
     if (!org) { await c.query('rollback'); return fail('Workspace not found.', 404); }
-    const owner = (await c.query('select 1 from member where "organizationId"=$1 and "userId"=$2 and role='owner'', [org.id, String(actorId)])).rowCount > 0;
+    const owner = (await c.query("select 1 from member where \"organizationId\"=$1 and \"userId\"=$2 and role='owner'", [org.id, String(actorId)])).rowCount > 0;
     if (!owner) { await c.query('rollback'); return fail('Only a workspace owner can request deletion.', 403); }
     if (String(confirmSlug || '') !== org.slug) { await c.query('rollback'); return fail('Enter the exact workspace address to confirm deletion.', 400); }
     const billing = (await c.query('select status,paddle_subscription_id from subscriptions where org_id=$1', [org.id])).rows[0];
@@ -36,7 +35,6 @@ export async function requestWorkspaceDeletion(pool, { orgId, actorId, actorEmai
       values($1,$2,$3,$4,$5,$6,'requested')
       returning id,status,scheduled_for`,
       [id, org.id, org.slug, String(actorId), String(actorEmail || '').slice(0,254), scheduledFor.toISOString()])).rows[0];
-    await c.query('update "session" set "activeOrganizationId"=null where "activeOrganizationId"=$1', [org.id]);
     await c.query('commit');
     return { ok: true, existing: false, request: { id: row.id, status: row.status, scheduledFor: row.scheduled_for } };
   } catch (error) {
@@ -47,8 +45,8 @@ export async function requestWorkspaceDeletion(pool, { orgId, actorId, actorEmai
 }
 
 export async function cancelWorkspaceDeletion(pool, { orgId, actorId }) {
-  if (!orgId || !actorId) return fail('Workspace and signed-in owner are required.', 400);
-  const owner = (await pool.query('select 1 from member where "organizationId"=$1 and "userId"=$2 and role=\'owner\'', [String(orgId), String(actorId)])).rowCount > 0;
+  if (!orgId || !actorId) return fail('Workspace and signed-in owner are required.');
+  const owner = (await pool.query("select 1 from member where \"organizationId\"=$1 and \"userId\"=$2 and role='owner'", [String(orgId), String(actorId)])).rowCount > 0;
   if (!owner) return fail('Only a workspace owner can cancel deletion.', 403);
   const result = await pool.query(`update account_deletion_requests
     set status='cancelled',cancelled_at=now(),locked_at=null,last_error=null
@@ -59,22 +57,23 @@ export async function cancelWorkspaceDeletion(pool, { orgId, actorId }) {
 }
 
 export async function getWorkspaceDeletion(pool, { orgId, actorId }) {
-  const owner = (await pool.query('select 1 from member where "organizationId"=$1 and "userId"=$2 and role=\'owner\'', [String(orgId || ''), String(actorId || '')])).rowCount > 0;
+  const owner = (await pool.query("select 1 from member where \"organizationId\"=$1 and \"userId\"=$2 and role='owner'", [String(orgId || ''), String(actorId || '')])).rowCount > 0;
   if (!owner) return fail('Only a workspace owner can view deletion status.', 403);
   const row = (await pool.query(`select id,status,requested_at,scheduled_for,completed_at,cancelled_at,last_error
     from account_deletion_requests where org_id=$1 order by requested_at desc limit 1`, [String(orgId)])).rows[0];
   return { ok: true, request: row ? {
     id: row.id, status: row.status, requestedAt: row.requested_at,
     scheduledFor: row.scheduled_for, completedAt: row.completed_at,
-    cancelledAt: row.cancelled_at, lastError: row.last_error
+    cancelledAt: row.cancelled_at, hasError: !!row.last_error
   } : null };
 }
 
-// Called by the minute scheduler. Blob deletion is prefix-scoped and idempotent;
-// if it fails, the organization remains intact and the request is retryable.
+// Scheduled worker: delete DB records first, then the shared blob-store prefix.
+// If either step fails, the durable ledger retries; a missing organization does
+// not prevent a retry of blob cleanup.
 export async function processDueWorkspaceDeletions(pool, store, { now = Date.now(), batchSize = 2, leaseMs = 120000 } = {}) {
   if (!store || typeof store.list !== 'function' || typeof store.delete !== 'function') throw new Error('A Netlify Blobs store is required for workspace deletion.');
-  const workerId = crypto.randomUUID(), current = new Date(now), stale = new Date(now - Math.max(1000, Number(leaseMs) || 120000));
+  const current = new Date(now), stale = new Date(now - Math.max(1000, Number(leaseMs) || 120000));
   const claimed = await pool.query(`with due as (
       select id from account_deletion_requests
       where scheduled_for <= $1 and (
@@ -92,17 +91,24 @@ export async function processDueWorkspaceDeletions(pool, store, { now = Date.now
     try {
       const org = (await pool.query('select id from "organization" where id=$1', [request.org_id])).rows[0];
       if (org) {
-        const prefix = String(request.org_id) + '/';
-        for await (const page of store.list({ prefix, paginate: true })) {
-          for (const blob of page.blobs || []) {
-            const key = String(blob.key || '');
-            if (!key.startsWith(prefix)) throw new Error('Blob store returned a key outside the workspace prefix.');
-            await store.delete(key);
-          }
+        const c = await pool.connect();
+        try {
+          await c.query('begin');
+          await c.query('update "session" set "activeOrganizationId"=null where "activeOrganizationId"=$1', [request.org_id]);
+          await c.query('delete from "organization" where id=$1', [request.org_id]);
+          await c.query('commit');
+        } catch (error) {
+          try { await c.query('rollback'); } catch {}
+          throw error;
+        } finally { c.release(); }
+      }
+      const prefix = String(request.org_id) + '/';
+      for await (const page of store.list({ prefix, paginate: true })) {
+        for (const blob of page.blobs || []) {
+          const key = String(blob.key || '');
+          if (!key.startsWith(prefix)) throw new Error('Blob store returned a key outside the workspace prefix.');
+          await store.delete(key);
         }
-        // Clear dangling Better Auth session pointers; user accounts remain usable.
-        await pool.query('update "session" set "activeOrganizationId"=null where "activeOrganizationId"=$1', [request.org_id]);
-        await pool.query('delete from "organization" where id=$1', [request.org_id]);
       }
       await pool.query(`update account_deletion_requests
         set status='completed',completed_at=now(),locked_at=null,last_error=null
