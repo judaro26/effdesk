@@ -8,6 +8,7 @@ export const INTENTIONAL_EXEMPTIONS = {
   "sso_providers": "SSO login discovers the tenant by email domain before authentication and tenant context; encrypted client secrets are server-only.",
   "subscriptions": "Platform billing and Paddle callbacks resolve subscriptions across organizations; tenant billing operations are authorized in application code.",
   "whatsapp_accounts": "Meta verification and inbound webhooks resolve the tenant by phone-number ID or verification token before tenant context; credentials are encrypted.",
+  "account_deletion_requests": "Platform deletion-control ledger is intentionally cross-tenant so the scheduled worker can process due deletions after the organization row is gone; only minimal request state and identifiers are stored, and API reads/writes require verified workspace-owner authorization.",
   "support_access": "Platform-owner support grants are platform control-plane records, not customer-editable tenant data.",
   "usage_daily": "Platform usage rollups are generated and read by platform-owner operations across organizations.",
   "usage_alerts": "Platform usage alert deduplication records are managed by cross-organization platform jobs.",
