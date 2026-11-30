@@ -18,6 +18,12 @@ const ENV = { INBOUND_DOMAIN: 'in.effdesk.test', BETTER_AUTH_SECRET: SECRET, RES
 const { url } = await freshDb('email'); await migrate(url);
 const pool = makePool(url), outbox = []; let failSend = false;
 const mailer = makeMailer({ transport: async m => { if (failSend) throw new Error('provider down'); outbox.push(m); } });
+let missingKeyRejected = false; try { await makeMailer({ apiKey: '' }).verify('nobody@example.test', 'https://example.test/verify'); } catch (e) { missingKeyRejected = /RESEND_API_KEY is not set/.test(e.message); }
+check('a missing Resend API key fails instead of being logged as a successful send', missingKeyRejected);
+const verifiedAuth = makeAuth({ pool, mailer, secret: SECRET, baseURL: 'http://localhost:8888', requireVerified: true });
+outbox.length = 0;
+await verifiedAuth.api.signUpEmail({ body: { email: 'verify-flow@acme.test', password: PW, name: 'Verify Flow' } });
+check('Better Auth invokes the signup verification callback and queues a confirmation email when verification is required', outbox.length === 1 && outbox[0].to === 'verify-flow@acme.test' && /Confirm your email/.test(outbox[0].subject) && /api\/auth\/verify-email/.test(outbox[0].text));
 const auth = makeAuth({ pool, mailer, secret: SECRET, baseURL: 'http://localhost:8888', requireVerified: false });
 const signUp = async (email, name) => { await auth.api.signUpEmail({ body: { email, password: PW, name } }); const r = await auth.api.signInEmail({ body: { email, password: PW }, returnHeaders: true }); const cookie = r.headers.get('set-cookie').split(/,(?=[^;]+=)/).map(c => c.split(';')[0]).join('; '); return { cookie, headers: new Headers({ cookie }), user: r.response.user }; };
 const olivia = await signUp('olivia@acme.test', 'Olivia'), ann = await signUp('ann@acme.test', 'Ann'), otto = await signUp('otto@beta.test', 'Otto');

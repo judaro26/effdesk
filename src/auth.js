@@ -8,6 +8,7 @@ import { PRODUCT } from './config.js';
 import { checkSeat } from './billing.js';
 import { ssoPlugin } from './sso.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { info as logInfo, error as logError } from './log.js';
 
 // the company a person typed at registration, handed to the confirmation email that Better Auth sends in the middle of the sign-up call
 export const signupContext = new AsyncLocalStorage();
@@ -28,7 +29,7 @@ export function authOptions({ pool, mailer, secret = process.env.BETTER_AUTH_SEC
   return {
     appName: PRODUCT.name, baseURL, basePath: '/api/auth', secret, database: pool,
     emailAndPassword: { enabled: true, minPasswordLength: 10, maxPasswordLength: 128, requireEmailVerification: requireVerified, autoSignIn: !requireVerified, sendResetPassword: async ({ user, url }) => { await mailer.reset(user.email, url); } },
-    emailVerification: { sendOnSignUp: true, autoSignInAfterVerification: true, sendVerificationEmail: async ({ user, token }) => { const row = (await pool.query('select company from pending_signups where user_id = $1', [user.id]).catch(() => ({ rows: [] }))).rows[0]; await mailer.verify(user.email, `${baseURL}/api/auth/verify-email?token=${encodeURIComponent(token)}&callbackURL=${encodeURIComponent('/welcome.html')}`, { company: (signupContext.getStore() && signupContext.getStore().company) || (row && row.company), name: String(user.name || '').split(' ')[0] }); } },
+    emailVerification: { sendOnSignUp: true, autoSignInAfterVerification: true, sendVerificationEmail: async ({ user, token }) => { logInfo('signup_verification_callback', { stage: 'started' }); try { const row = (await pool.query('select company from pending_signups where user_id = $1', [user.id]).catch(() => ({ rows: [] }))).rows[0]; await mailer.verify(user.email, `${baseURL}/api/auth/verify-email?token=${encodeURIComponent(token)}&callbackURL=${encodeURIComponent('/welcome.html')}`, { company: (signupContext.getStore() && signupContext.getStore().company) || (row && row.company), name: String(user.name || '').split(' ')[0] }); logInfo('signup_verification_callback', { stage: 'sent' }); } catch (err) { logError('signup_verification_callback', { stage: 'failed', error: err }); throw err; } } },
     session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24, cookieCache: { enabled: !!process.env.NETLIFY, maxAge: 60 } },
     advanced: { ipAddress: { ipAddressHeaders: ['x-nf-client-connection-ip', 'x-forwarded-for'] }, useSecureCookies: /^https:/.test(baseURL), defaultCookieAttributes: { sameSite: 'lax', httpOnly: true }, ...(cookieDomain ? { crossSubDomainCookies: { enabled: true, domain: cookieDomain } } : {}) },
     // with a cookie domain set (for example .effdesk.com) every workspace address (acme.effdesk.com) shares the one sign-in
