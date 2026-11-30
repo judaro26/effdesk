@@ -15,7 +15,8 @@ const auth=makeAuth({pool,mailer,secret:SECRET,baseURL:'http://localhost:8888',r
 const signUp=async(email,name)=>{
   await auth.api.signUpEmail({body:{email,password:PW,name}});
   const r=await auth.api.signInEmail({body:{email,password:PW},returnHeaders:true});
-  return {user:r.response.user,headers:r.headers};
+  const cookie=r.headers.get('set-cookie').split(/,(?=[^;]+=)/).map(c=>c.split(';')[0]).join('; ');
+  return {user:r.response.user,headers:new Headers({cookie})};
 };
 const owner=await signUp('owner@delete.test','Owner'),member=await signUp('member@delete.test','Member'),outsider=await signUp('outsider@delete.test','Outsider');
 const org=await auth.api.createOrganization({body:{name:'Delete Me',slug:'delete-me'},headers:owner.headers});
