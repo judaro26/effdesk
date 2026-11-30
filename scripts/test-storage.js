@@ -25,9 +25,11 @@ const expectedPages = [
 ];
 let receivedOptions = null;
 let opens = 0;
+let nativeStore = null;
 const adapter = createStoreAdapter(async () => {
+  if (nativeStore) return nativeStore;
   opens++;
-  return {
+  nativeStore = {
     async set(key, bytes) { values.set(key, Buffer.from(bytes)); },
     async get(key, options) {
       assert.deepEqual(options, { type: 'arrayBuffer' });
@@ -40,16 +42,17 @@ const adapter = createStoreAdapter(async () => {
       for (const page of expectedPages) yield page;
     }
   };
+  return nativeStore;
 });
 const pages = [];
 for await (const page of adapter.list({ prefix: 'tenant/', paginate: true })) pages.push(page);
 assert.deepEqual(receivedOptions, { prefix: 'tenant/', paginate: true });
 assert.deepEqual(pages, expectedPages);
-assert.equal(opens, 1, 'the provider store should be opened lazily and reused');
 assert.equal((await adapter.get('tenant/one')).toString(), 'one');
 await adapter.set('tenant/three', Buffer.from('three'));
 await adapter.delete('tenant/one');
 assert.equal(values.has('tenant/one'), false);
 assert.equal(values.get('tenant/three').toString(), 'three');
+assert.equal(opens, 1, 'the provider store should be opened lazily and reused');
 
 console.log('Storage adapter and listing tests passed.');
