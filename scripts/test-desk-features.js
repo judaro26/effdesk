@@ -88,6 +88,9 @@ const init = (await A(ann, 'init')).body;
 check('macros are saved by admins and offered to everyone, with their status, priority and tags', r.status === 200 && (await A(ann, 'macro-save', { name: 'x', body: 'y' })).status === 403 && init.macros[0].name === 'Thanks' && init.macros[0].status === 'solved' && init.macros[0].add_tags.join() === 'thanks,done' && init.admin === false && init.plan === 'pro' && init.queues.length === 1 && init.clients.length === 1);
 r = await A(ann, 'view-save', { name: 'My heat', filter: { status: 'open', tag: 'heat', junk: 'x' } }); const vid = r.body.id;
 check('a private view keeps only known filters, is visible to its owner only, and needs at least one filter', r.status === 200 && (await A(ann, 'init')).body.views.length === 1 && (await A(olivia, 'init')).body.views.length === 0 && (await A(ann, 'view-save', { name: 'Empty', filter: {} })).status === 400);
+r = await A(ann, 'ticket-prefs-save', { filters: { status: 'open' }, columns: init.ticketPrefs.columns, favorites: { queues: [qid], views: [vid, 999999] } });
+const annFavorites = (await A(ann, 'init')).body.ticketPrefs.favorites, oliviaFavorites = (await A(olivia, 'init')).body.ticketPrefs.favorites;
+check('queue and private-view favorites persist per agent, while inaccessible view IDs are discarded', r.status === 200 && annFavorites.queues.join() === String(qid) && annFavorites.views.join() === String(vid) && oliviaFavorites.queues.length === 0 && oliviaFavorites.views.length === 0);
 check('a shared view needs an admin, and only its owner or an admin deletes it', (await A(ann, 'view-save', { name: 'Team', filter: { status: 'open' }, shared: true })).status === 403 && (await A(olivia, 'view-delete', { id: vid })).status === 403 && (await A(ann, 'view-delete', { id: vid })).status === 200);
 
 // side conversations
