@@ -5,6 +5,10 @@ import { PLANS, FREE_SEATS } from '../src/plans.js';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), pub = f => fs.readFileSync(path.join(root, 'public', f), 'utf8'), tick = (ms = 10) => new Promise(r => setTimeout(r, ms));
 const files = fs.readdirSync(path.join(root, 'public'), { recursive: true }).filter(f => /\.(html|js|css)$/.test(f));
 
+const deskJs = pub('js/desk.js');
+check('workspace deletion settings are exposed only to workspace owners', deskJs.includes("['deletion', 'Workspace deletion'") && deskJs.includes("t[0] === 'deletion' && role !== 'owner'"));
+check('workspace deletion UI uses the owner-only API with same-origin credentials for status, request and cancellation', deskJs.includes("'/api/account-deletion?orgId='") && deskJs.includes("method: 'POST'") && deskJs.includes("method: 'DELETE'") && deskJs.includes("credentials: 'same-origin'"));
+check('workspace deletion UI requires exact workspace-slug confirmation and warns about the 30-day grace period and historical backups', deskJs.includes('confirmSlug: confirmSlug.value') && deskJs.includes('30-day grace period') && deskJs.includes('historical encrypted backups'));
 const home = pub('index.html');
 check('the landing page shows the free plan with 2 agents and each paid price (annual and monthly) from the plan table', new RegExp(`${FREE_SEATS} agents`).test(home) && ['team', 'suite', 'pro'].every(p => home.includes(`$${PLANS[p].price.year}<small>`) && home.includes(`$${PLANS[p].price.month} billed monthly`)));
 check('the landing page links every legal page, and each exists', ['terms', 'privacy', 'refunds', 'dpa', 'subprocessors', 'aup'].every(p => home.includes(`/legal/${p}.html`) && fs.existsSync(path.join(root, 'public/legal', p + '.html'))));
