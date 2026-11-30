@@ -135,17 +135,32 @@ const cleanTicketFilters = input => {
   }
   return out;
 };
+const cleanAgentFavorites = async (c, orgId, userId, value) => {
+  const ids = input => [...new Set((Array.isArray(input) ? input : []).slice(0, 100).map(idOf).filter(Boolean))];
+  const queueIds = ids(value && value.queues), viewIds = ids(value && value.views);
+  const [q, v] = await Promise.all([
+    queueIds.length ? c.query('select id from queues where org_id = $1 and id = any($2::bigint[])', [orgId, queueIds]) : { rows: [] },
+    viewIds.length ? c.query('select id from saved_views where org_id = $1 and id = any($2::bigint[]) and (owner_id is null or owner_id = $3)', [orgId, viewIds, userId]) : { rows: [] }
+  ]);
+  return { queues: q.rows.map(row => String(row.id)), views: v.rows.map(row => String(row.id)) };
+};
 export const getTicketPreferences = (pool, orgId, userId) => withOrg(pool, orgId, async c => {
-  const row = (await c.query('select filters, columns, locale from agent_ticket_preferences where org_id = $1 and user_id = $2', [orgId, userId])).rows[0];
-  return { ok: true, ticketPrefs: { filters: cleanTicketFilters(row?.filters), columns: Array.isArray(row?.columns) && row.columns.length ? [...new Set(row.columns.filter(k => VIEW_COLUMNS.includes(k)))] : DEFAULT_VIEW_COLUMNS, locale: row?.locale === 'es' || row?.locale === 'en' ? row.locale : null } };
+  const row = (await c.query('select filters, columns, locale, favorites from agent_ticket_preferences where org_id = $1 and user_id = $2', [orgId, userId])).rows[0];
+  const favorites = await cleanAgentFavorites(c, orgId, userId, row?.favorites);
+  return { ok: true, ticketPrefs: { filters: cleanTicketFilters(row?.filters), columns: Array.isArray(row?.columns) && row.columns.length ? [...new Set(row.columns.filter(k => VIEW_COLUMNS.includes(k)))] : DEFAULT_VIEW_COLUMNS, locale: row?.locale === 'es' || row?.locale === 'en' ? row.locale : null, favorites } };
 });
 export const saveTicketPreferences = (pool, orgId, userId, input) => withOrg(pool, orgId, async c => {
   const filters = cleanTicketFilters(input.filters);
   const columns = [...new Set((Array.isArray(input.columns) ? input.columns : DEFAULT_VIEW_COLUMNS).filter(k => VIEW_COLUMNS.includes(k)))];
   if (!columns.length) return fail('Choose at least one ticket column.');
   const locale = input.locale === 'es' || input.locale === 'en' ? input.locale : null;
-  await c.query('insert into agent_ticket_preferences (org_id, user_id, filters, columns, locale, updated_at) values ($1,$2,$3,$4,$5,now()) on conflict (org_id,user_id) do update set filters = excluded.filters, columns = excluded.columns, locale = coalesce(excluded.locale, agent_ticket_preferences.locale), updated_at = now()', [orgId, userId, JSON.stringify(filters), JSON.stringify(columns), locale]);
-  return { ok: true, ticketPrefs: { filters, columns, locale } };
+  let favoriteInput = input.favorites;
+  if (!favoriteInput || typeof favoriteInput !== 'object' || Array.isArray(favoriteInput)) {
+    favoriteInput = (await c.query('select favorites from agent_ticket_preferences where org_id = $1 and user_id = $2', [orgId, userId])).rows[0]?.favorites || { queues: [], views: [] };
+  }
+  const favorites = await cleanAgentFavorites(c, orgId, userId, favoriteInput);
+  await c.query('insert into agent_ticket_preferences (org_id, user_id, filters, columns, locale, favorites, updated_at) values ($1,$2,$3,$4,$5,$6,now()) on conflict (org_id,user_id) do update set filters = excluded.filters, columns = excluded.columns, locale = coalesce(excluded.locale, agent_ticket_preferences.locale), favorites = excluded.favorites, updated_at = now()', [orgId, userId, JSON.stringify(filters), JSON.stringify(columns), locale, JSON.stringify(favorites)]);
+  return { ok: true, ticketPrefs: { filters, columns, locale, favorites } };
 });
 export const listViews = (pool, orgId, actor) => withOrg(pool, orgId, async c => ({ ok: true, views: (await c.query('select id, name, owner_id, filter, columns from saved_views where org_id = $1 and (owner_id is null or owner_id = $2) order by lower(name)', [orgId, actor.id])).rows.map(v => ({ id: v.id, name: v.name, shared: v.owner_id === null, mine: v.owner_id === actor.id, filter: v.filter, columns: Array.isArray(v.columns) && v.columns.length ? v.columns : DEFAULT_VIEW_COLUMNS })) }));
 export const saveView = (pool, orgId, actor, b) => withOrg(pool, orgId, async c => {
