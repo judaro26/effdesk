@@ -2499,7 +2499,7 @@
       var flat = []; groups.forEach(function (g) { g[1].forEach(function (t) { if (!(support && t[0] === 'support') && !(t[0] === 'deletion' && role !== 'owner')) flat.push(t); }); });
       var cur = flat.filter(function (t) { return t[0] === manage; })[0] || flat[0];
       var head = el('nav', { class: 'mnav', 'aria-label': 'Manage' }, groups.map(function (g) {
-        var items = g[1].filter(function (t) { return !(support && t[0] === 'support'); }); if (!items.length) return null;
+        var items = g[1].filter(function (t) { return !(support && t[0] === 'support') && !(t[0] === 'deletion' && role !== 'owner'); }); if (!items.length) return null;
         var open1 = !mClosed[g[0]];
         return el('div', { class: 'mgroup' }, el('button', { type: 'button', class: 'mgh', 'data-group': g[0], 'aria-expanded': String(open1), onclick: function () { mClosed[g[0]] = open1; draw(); } }, el('span', {}, g[0]), el('span', { class: 'chev', 'aria-hidden': 'true' }, open1 ? '▾' : '▸')), !open1 ? null : items.map(function (t) {
           var locked = t[3] && !has(t[3]);
