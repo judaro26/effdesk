@@ -6,7 +6,6 @@ create table if not exists account_deletion_requests (
   org_id text not null,
   org_slug text not null,
   requested_by text not null,
-  requested_email text not null,
   requested_at timestamptz not null default now(),
   scheduled_for timestamptz not null,
   status text not null default 'requested'
