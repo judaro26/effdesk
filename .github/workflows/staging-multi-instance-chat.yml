@@ -15,12 +15,12 @@ on:
           - smoke
           - standard
           - stress
-        default: stress
+        default: smoke
       concurrency:
         description: Concurrent tasks per independent runner (1–30)
         required: true
         type: number
-        default: 10
+        default: 5
       pool_max:
         description: Maximum database connections per runner pool (1–15); staging experiment only
         required: true
@@ -108,7 +108,9 @@ jobs:
           ENT_CACHE_MS: '10000'
           # Full-fidelity SQL and transaction timing is limited to this staging benchmark.
           PERFORMANCE_DB_TRANSACTION_SAMPLE_RATE: '1'
-          PERFORMANCE_SQL_SAMPLE_RATE: '1'
+          PERFORMANCE_SQL_SAMPLE_RATE: '0.1'
+          # Avoid frequent database-wide activity queries during routine benchmarks.
+          STAGING_BENCH_DB_WAIT_SAMPLE_INTERVAL_MS: '1000'
           # Request-level aggregation is enabled only for these isolated staging benchmarks.
           PERFORMANCE_REQUEST_LIFECYCLE_SAMPLE_RATE: '1'
           # Split visitor poll's public workspace lookup, token check, and tenant transaction.

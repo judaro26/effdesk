@@ -170,6 +170,7 @@ const databaseWaitSamples=new Map();
 let databaseWaitSampleCount=0;
 let databaseWaitSampleErrors=0;
 let databaseWaitSampling=false;
+const databaseWaitSampleIntervalMs=Math.max(250,Number(process.env.STAGING_BENCH_DB_WAIT_SAMPLE_INTERVAL_MS)||1000);
 async function sampleDatabaseWaits() {
   if(databaseWaitSampling)return;
   databaseWaitSampling=true;
@@ -316,7 +317,7 @@ try {
     maxSamples.waiting=Math.max(maxSamples.waiting,pool.waitingCount);
   },5);
   // Low-frequency DB-wide wait sampling is diagnostic only and never blocks workload tasks.
-  const waitSampler=setInterval(()=>{void sampleDatabaseWaits();},250);
+  const waitSampler=setInterval(()=>{void sampleDatabaseWaits();},databaseWaitSampleIntervalMs);
   const startAt=Number(process.env.STAGING_BENCH_START_AT_MS||0);
   if(startAt>Date.now()) await new Promise(resolve=>setTimeout(resolve,startAt-Date.now()));
   const started=performance.now();
@@ -357,7 +358,7 @@ try {
     warmup:{requests:warmupTasks.length,elapsed_ms:round(warmupElapsed),failures:warmupFailures,completed_to_measurement_ms:round(warmupToMeasurementMs)},
     measured:{rounds:settings.rounds,requests:totalRequests,elapsed_ms:round(elapsed),requests_per_second:round(totalRequests/Math.max(elapsed,1)*1000),failures:totalFailures},
     pool:{max:pool.options.max,max_total_sampled:maxSamples.total,max_waiting_sampled:maxSamples.waiting,connection_acquire_ms:sortedStats(connectWait),connection_lease_ms:sortedStats(connectionLease)},
-    database_waits:{sampling_interval_ms:250,samples:databaseWaitSampleCount,sampling_errors:databaseWaitSampleErrors,aggregated_session_observations:[...databaseWaitSamples.entries()].map(([key,session_observations])=>{const [wait_event_type,wait_event,state]=key.split('|');return{wait_event_type,wait_event,state,session_observations};}).sort((a,b)=>b.session_observations-a.session_observations)},
+    database_waits:{sampling_interval_ms:databaseWaitSampleIntervalMs,samples:databaseWaitSampleCount,sampling_errors:databaseWaitSampleErrors,aggregated_session_observations:[...databaseWaitSamples.entries()].map(([key,session_observations])=>{const [wait_event_type,wait_event,state]=key.split('|');return{wait_event_type,wait_event,state,session_observations};}).sort((a,b)=>b.session_observations-a.session_observations)},
     scenarios:aggregateScenarios,
     rounds:measuredRounds,
     transaction_round_trips:{setup:sortedStats(transactionSamples.setup),control:sortedStats(transactionSamples.control)},
