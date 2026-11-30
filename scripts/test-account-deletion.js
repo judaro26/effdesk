@@ -6,6 +6,7 @@ import { migrate } from './migrate.js';
 import { makePool } from '../src/db.js';
 import { makeAuth } from '../src/auth.js';
 import { makeMailer } from '../src/email.js';
+import { memoryStore } from '../src/storage.js';
 import { requestWorkspaceDeletion, cancelWorkspaceDeletion, getWorkspaceDeletion, processDueWorkspaceDeletions, DELETION_GRACE_MS } from '../src/account-deletion.js';
 
 const SECRET=crypto.randomBytes(32).toString('base64'),PW='correct horse battery';
@@ -38,8 +39,11 @@ check('repeated requests are idempotent',duplicate.ok&&duplicate.existing&&dupli
 check('another tenant is untouched while deletion is pending',(await pool.query('select 1 from "organization" where id=$1',[other.id])).rowCount===1);
 const status=await getWorkspaceDeletion(pool,{orgId:org.id,actorId:owner.user.id});
 check('owner can inspect deletion status',status.ok&&status.request.status==='requested');
-const storeKeys=new Set([org.id+'/ticket-file',org.id+'/help-image',other.id+'/keep-file']);
-const store={async *list({prefix}){yield{blobs:[...storeKeys].filter(k=>k.startsWith(prefix)).map(key=>({key}))};},async delete(key){storeKeys.delete(key);}};
+const store=memoryStore();
+await store.set(org.id+'/ticket-file',Buffer.from('ticket'));
+await store.set(org.id+'/help-image',Buffer.from('help image'));
+await store.set(other.id+'/keep-file',Buffer.from('keep'));
+
 const early=await processDueWorkspaceDeletions(pool,store,{now:now+DELETION_GRACE_MS-1});
 check('worker does not delete before the grace period ends',early.claimed===0&&(await pool.query('select 1 from "organization" where id=$1',[org.id])).rowCount===1);
 const nonOwnerCancel=await cancelWorkspaceDeletion(pool,{orgId:org.id,actorId:member.user.id});
@@ -51,8 +55,8 @@ check('cancelled requests are never processed',afterCancel.claimed===0&&(await p
 const again=await requestWorkspaceDeletion(pool,{orgId:org.id,actorId:owner.user.id,actorEmail:owner.user.email,confirmSlug:'delete-me',now});
 await pool.query('update account_deletion_requests set scheduled_for=$2 where id=$1',[again.request.id,new Date(now-1).toISOString()]);
 const doneRun=await processDueWorkspaceDeletions(pool,store,{now:now+1000});
-check('worker deletes only this tenant blob prefix and organization',doneRun.completed===1&&!(await pool.query('select 1 from "organization" where id=$1',[org.id])).rowCount&&!storeKeys.has(org.id+'/ticket-file')&&!storeKeys.has(org.id+'/help-image'));
-check('other tenant database and blobs survive',!!(await pool.query('select 1 from "organization" where id=$1',[other.id])).rowCount&&storeKeys.has(other.id+'/keep-file'));
+check('worker deletes only this tenant blob prefix and organization',doneRun.completed===1&&!(await pool.query('select 1 from "organization" where id=$1',[org.id])).rowCount&&!store._keys().includes(org.id+'/ticket-file')&&!store._keys().includes(org.id+'/help-image'));
+check('other tenant database and blobs survive',!!(await pool.query('select 1 from "organization" where id=$1',[other.id])).rowCount&&store._keys().includes(other.id+'/keep-file'));
 const finalStatus=await pool.query('select status,completed_at from account_deletion_requests where id=$1',[again.request.id]);
 check('minimal completion ledger survives organization cascade',finalStatus.rows[0]?.status==='completed'&&!!finalStatus.rows[0]?.completed_at);
 check('user accounts remain available after their workspace is deleted',!!(await pool.query('select 1 from "user" where id=$1',[owner.user.id])).rowCount);
