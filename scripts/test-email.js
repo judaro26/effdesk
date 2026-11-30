@@ -20,6 +20,17 @@ const pool = makePool(url), outbox = []; let failSend = false;
 const mailer = makeMailer({ transport: async m => { if (failSend) throw new Error('provider down'); outbox.push(m); } });
 let missingKeyRejected = false; try { await makeMailer({ apiKey: '' }).verify('nobody@example.test', 'https://example.test/verify'); } catch (e) { missingKeyRejected = /RESEND_API_KEY is not set/.test(e.message); }
 check('a missing Resend API key fails instead of being logged as a successful send', missingKeyRejected);
+const rejectedMailer = makeMailer({
+  apiKey: 're_test',
+  fetchImpl: async () => new Response(JSON.stringify({
+    name: 'validation_error',
+    message: 'Invalid `from` field for sender no-reply@private.example.test; see https://api.resend.com/errors?token=do-not-log-this'
+  }), { status: 400, headers: { 'content-type': 'application/json' } })
+});
+let providerRejection = '';
+try { await rejectedMailer.verify('recipient@private.example.test', 'https://example.test/verify?token=private-token'); }
+catch (e) { providerRejection = e.message; }
+check('Resend rejection diagnostics include the provider status, error type and useful reason without exposing addresses or URLs', /400/.test(providerRejection) && /validation_error/.test(providerRejection) && /Invalid/.test(providerRejection) && !/private\.example\.test|do-not-log-this|api\.resend\.com|private-token/.test(providerRejection));
 const verifiedAuth = makeAuth({ pool, mailer, secret: SECRET, baseURL: 'http://localhost:8888', requireVerified: true });
 outbox.length = 0;
 await verifiedAuth.api.signUpEmail({ body: { email: 'verify-flow@acme.test', password: PW, name: 'Verify Flow' } });

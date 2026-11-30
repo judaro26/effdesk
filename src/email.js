@@ -20,11 +20,32 @@ ${button && url ? `<tr><td style="padding:4px 32px 8px"><a href="${esc(url)}" st
 const textOf = ({ heading, paragraphs = [], url, foot = '' }) => [heading, '', ...paragraphs.flatMap(p => [p, '']), ...(url ? [url, ''] : []), foot, '', PRODUCT.name].join('\n');
 
 import { info as logInfo, error as logError } from './log.js';
-export function makeMailer({ apiKey = process.env.RESEND_API_KEY, from = process.env.MAIL_FROM || `${PRODUCT.name} <no-reply@effdesk.com>`, transport } = {}) {
+// Provider diagnostics are useful for configuration errors, but must never copy addresses, URLs or credentials into logs.
+function safeProviderDetail(value) {
+  return String(value || '')
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[email]')
+    .replace(/https?:\/\/[^\s"'<>]+/gi, '[url]')
+    .replace(/\bBearer\s+[^\s,;]+/gi, 'Bearer [removed]')
+    .replace(/([?&](?:token|key|secret|code|auth|signature|password)=)[^&#\s]*/gi, '$1[removed]')
+    .replace(/\b(?:[A-F0-9]{32,}|[A-Za-z0-9_-]{40,})\b/gi, '[opaque value]')
+    .replace(/[\r\n\t]+/g, ' ')
+    .slice(0, 240);
+}
+export function makeMailer({ apiKey = process.env.RESEND_API_KEY, from = process.env.MAIL_FROM || `${PRODUCT.name} <no-reply@effdesk.com>`, transport, fetchImpl = globalThis.fetch } = {}) {
   const send0 = transport || (async msg => {
     if (!apiKey) throw new Error('RESEND_API_KEY is not set; email was not sent.');
-    const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', ...(msg.idempotencyKey ? { 'Idempotency-Key': String(msg.idempotencyKey).slice(0, 256) } : {}) }, body: JSON.stringify({ from: msg.from || from, to: msg.to, ...(msg.cc && msg.cc.length ? { cc: msg.cc } : {}), subject: msg.subject, html: msg.html, text: msg.text, ...(msg.replyTo ? { reply_to: msg.replyTo } : {}), ...(msg.headers ? { headers: msg.headers } : {}), ...(msg.attachments ? { attachments: msg.attachments } : {}) }) });
-    if (!r.ok) throw new Error(`mail provider answered ${r.status}`);
+    const r = await fetchImpl('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', ...(msg.idempotencyKey ? { 'Idempotency-Key': String(msg.idempotencyKey).slice(0, 256) } : {}) }, body: JSON.stringify({ from: msg.from || from, to: msg.to, ...(msg.cc && msg.cc.length ? { cc: msg.cc } : {}), subject: msg.subject, html: msg.html, text: msg.text, ...(msg.replyTo ? { reply_to: msg.replyTo } : {}), ...(msg.headers ? { headers: msg.headers } : {}), ...(msg.attachments ? { attachments: msg.attachments } : {}) }) });
+    if (!r.ok) {
+      const raw = await r.text().catch(() => '');
+      let provider = null;
+      try { provider = raw ? JSON.parse(raw) : null; } catch { /* provider may return plain text */ }
+      const providerCode = safeProviderDetail(provider && (provider.name || provider.code || provider.type));
+      const providerMessage = safeProviderDetail(provider && (provider.message || provider.error) || raw);
+      const detail = [providerCode, providerMessage].filter(Boolean).join(': ');
+      const err = new Error(`mail provider answered ${r.status}${detail ? `: ${detail}` : ''}`);
+      if (providerCode && /^[A-Z0-9_-]{1,48}$/i.test(providerCode)) err.code = providerCode;
+      throw err;
+    }
     const j = await r.json().catch(() => null); return j && j.id ? String(j.id) : undefined;   // the provider's id for this email, kept so its delivery reports can be matched
   });
   const send = async msg => { if (/@whatsapp\.invalid\b/i.test(String(msg.to || ''))) return;   // WhatsApp customers have no email address: their tickets carry a placeholder that never receives mail
