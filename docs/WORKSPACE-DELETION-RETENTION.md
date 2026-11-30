@@ -8,15 +8,19 @@ A paid Paddle subscription must already be cancelled before a deletion request i
 
 ## Deletion execution
 
-The scheduled background worker processes due requests. It first deletes every Netlify Blobs object under the exact `<organization-id>/` prefix, covering ticket attachments, chat attachments and help-center images in the shared store. It then clears stale Better Auth active-workspace pointers and deletes the organization row. Tenant records with cascading organization foreign keys are removed by PostgreSQL.
+The scheduled background worker processes due requests. It first clears stale Better Auth active-workspace pointers and deletes the organization row in a database transaction. Tenant records with cascading organization foreign keys are removed by PostgreSQL. It then deletes every Netlify Blobs object under the exact `<organization-id>/` prefix, covering ticket attachments, chat attachments and help-center images in the shared store. If blob cleanup fails after the database deletion, the durable request remains retryable and the next run continues deleting that prefix even though the organization row is already gone.
 
-Blob deletion is idempotent. If blob cleanup or database deletion fails, the organization remains available (or has not yet been deleted), the request is marked failed with a bounded diagnostic, and the worker retries on a later run. The request ledger intentionally has no organization foreign key so the minimal completion/cancellation record survives the tenant cascade.
+Blob deletion is idempotent. If the database deletion fails, blob cleanup is not started and the organization remains intact. If blob cleanup fails after the database transaction commits, the workspace is already deleted from the live database and the request is marked failed with a bounded diagnostic; the worker retries the remaining prefix on a later run. The request ledger intentionally has no organization foreign key so the minimal completion/cancellation record survives the tenant cascade.
 
 ## Backups and limits
 
 Deletion from the live database and Netlify Blobs store does **not** immediately erase historical encrypted R2 backups or Neon point-in-time recovery data. Those copies expire according to the retention settings actually configured with the providers. The backup runbook currently recommends considering a 30-day R2 lifecycle policy but does not prove that one is configured. Do not promise a fixed backup-erasure deadline until R2 lifecycle and Neon retention settings have been checked in the live provider consoles.
 
 This workflow does not delete the user's global Better Auth account, remove records from other workspaces, revoke customer-owned tokens at third-party providers, delete customer-managed external systems, or alter offline copies. Owners should disconnect integrations and revoke provider-side credentials before the deletion date. Provider-side subscription cancellation is a prerequisite.
+
+## API
+
+The owner-only endpoint is `/api/account-deletion`: `GET ?orgId=...` returns status, `POST` with `{ orgId, confirmSlug }` requests deletion, and `DELETE` with `{ orgId }` cancels a pending request. The endpoint requires a verified Better Auth session and same-origin mutation requests. The first implementation exposes the backend workflow; a customer-facing settings screen is tracked separately.
 
 ## Operational verification
 
