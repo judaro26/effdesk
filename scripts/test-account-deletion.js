@@ -21,6 +21,10 @@ const owner=await signUp('owner@delete.test','Owner'),member=await signUp('membe
 const org=await auth.api.createOrganization({body:{name:'Delete Me',slug:'delete-me'},headers:owner.headers});
 await auth.api.addMember({body:{userId:member.user.id,role:'member',organizationId:org.id},headers:owner.headers});
 const other=await auth.api.createOrganization({body:{name:'Keep Me',slug:'keep-me'},headers:outsider.headers});
+const retryOrg=await auth.api.createOrganization({body:{name:'Retry Cleanup',slug:'retry-cleanup'},headers:owner.headers});
+await pool.query("insert into subscriptions(org_id,plan,status,paddle_subscription_id) values($1,'team','active','sub_active_test')",[other.id]);
+const billingBlocked=await requestWorkspaceDeletion(pool,{orgId:other.id,actorId:outsider.user.id,actorEmail:outsider.user.email,confirmSlug:'keep-me',now:Date.now()});
+check('a paid workspace cannot be deleted while its Paddle subscription is active',!billingBlocked.ok&&billingBlocked.status===409);
 const now=Date.now();
 const denied=await requestWorkspaceDeletion(pool,{orgId:org.id,actorId:member.user.id,actorEmail:member.user.email,confirmSlug:'delete-me',now});
 check('a non-owner cannot request deletion',!denied.ok&&denied.status===403);
@@ -37,6 +41,8 @@ const storeKeys=new Set([org.id+'/ticket-file',org.id+'/help-image',other.id+'/k
 const store={async *list({prefix}){yield{blobs:[...storeKeys].filter(k=>k.startsWith(prefix)).map(key=>({key}))};},async delete(key){storeKeys.delete(key);}};
 const early=await processDueWorkspaceDeletions(pool,store,{now:now+DELETION_GRACE_MS-1});
 check('worker does not delete before the grace period ends',early.claimed===0&&(await pool.query('select 1 from "organization" where id=$1',[org.id])).rowCount===1);
+const nonOwnerCancel=await cancelWorkspaceDeletion(pool,{orgId:org.id,actorId:member.user.id});
+check('a non-owner cannot cancel a deletion request',!nonOwnerCancel.ok&&nonOwnerCancel.status===409);
 const cancelled=await cancelWorkspaceDeletion(pool,{orgId:org.id,actorId:owner.user.id});
 check('owner can cancel during the grace period',cancelled.ok&&cancelled.request.status==='cancelled');
 const afterCancel=await processDueWorkspaceDeletions(pool,store,{now:now+DELETION_GRACE_MS+1});
@@ -49,4 +55,12 @@ check('other tenant database and blobs survive',!!(await pool.query('select 1 fr
 const finalStatus=await pool.query('select status,completed_at from account_deletion_requests where id=$1',[again.request.id]);
 check('minimal completion ledger survives organization cascade',finalStatus.rows[0]?.status==='completed'&&!!finalStatus.rows[0]?.completed_at);
 check('user accounts remain available after their workspace is deleted',!!(await pool.query('select 1 from "user" where id=$1',[owner.user.id])).rowCount);
+const retryRequest=await requestWorkspaceDeletion(pool,{orgId:retryOrg.id,actorId:owner.user.id,actorEmail:owner.user.email,confirmSlug:'retry-cleanup',now});
+await pool.query('update account_deletion_requests set scheduled_for=$2 where id=$1',[retryRequest.request.id,new Date(Date.now()-1000).toISOString()]);
+const retryKeys=new Set([retryOrg.id+'/stubborn-file']);let shouldFail=true;
+const flakyStore={async *list({prefix}){yield{blobs:[...retryKeys].filter(k=>k.startsWith(prefix)).map(key=>({key}))};},async delete(key){if(shouldFail){shouldFail=false;throw new Error('simulated object-store outage');}retryKeys.delete(key);}};
+const firstAttempt=await processDueWorkspaceDeletions(pool,flakyStore);
+check('blob-store failure leaves a retryable failed ledger after DB deletion',firstAttempt.failed===1&&!(await pool.query('select 1 from "organization" where id=$1',[retryOrg.id])).rowCount&&!!(await pool.query("select 1 from account_deletion_requests where id=$1 and status='failed'",[retryRequest.request.id])).rowCount);
+const retryAttempt=await processDueWorkspaceDeletions(pool,flakyStore);
+check('a later worker run finishes cleanup after a transient blob-store failure',retryAttempt.completed===1&&!retryKeys.has(retryOrg.id+'/stubborn-file')&&!!(await pool.query("select 1 from account_deletion_requests where id=$1 and status='completed'",[retryRequest.request.id])).rowCount);
 done();
