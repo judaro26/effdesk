@@ -44,6 +44,7 @@ import { listRules, saveRule, deleteRule, runTriggers } from './triggers.js';
 import { getLifecyclePolicy, saveLifecyclePolicy } from './ticket-lifecycle.js';
 import { surveyIfSolved, rate, tokenOk, csatOn, setCsatOn, ratingOf } from './csat.js';
 import { listTokens, createToken, deleteToken, authenticate } from './api.js';
+import { requesterEmailBlocked } from './blocklist.js';
 import { info as logInfo, annotate } from './log.js';
 import { clientIp, sameOrigin, rateLimit } from './guard.js';
 import { PERMS, permFor, customRoleOf, listRoles, saveRole, deleteRole, assignRole, clearAssignment } from './roles.js';
@@ -1021,7 +1022,7 @@ export async function apiV1(req, { pool, mailer, env = process.env }) {
   const n = parts[1] ? Number(parts[1]) : 0; if (parts[1] && !/^\d{1,9}$/.test(parts[1])) return json(404, { error: 'Not found.' });
   if (!parts[1]) {
     if (m === 'GET') { const q = Object.fromEntries(u.searchParams); delete q.assignee; const r = await listTickets(pool, orgId, actor, { status: q.status, q: q.q, tag: q.tag, limit: q.limit, offset: q.offset }); return r.ok ? json(200, { tickets: r.tickets, counts: r.counts }) : out(r); }
-    if (m === 'POST') { if (b.custom && !planHas(ent, 'custom_fields')) return json(402, { error: 'Custom fields are part of the Suite plan.', upgrade: true }); const r = await createTicket(pool, orgId, actor, { ...b, channel:'api', provenance:{ip:clientIp(req,env),userAgent:req.headers.get('user-agent'),identityType:'api'} }); if (!r.ok) return out(r); await maybeTriggers(pool, mailer, env, orgId, 'created', r.ticket.number, String(b.body || '')); await emitHook(pool, orgId, 'ticket.created', r.ticket.number); return json(201, { ticket: r.ticket }); }
+    if (m === 'POST') { if (b.requesterEmail && await requesterEmailBlocked(pool, b.requesterEmail)) return json(403, { error: 'This requester email is blocked from submitting tickets.' }); if (b.custom && !planHas(ent, 'custom_fields')) return json(402, { error: 'Custom fields are part of the Suite plan.', upgrade: true }); const r = await createTicket(pool, orgId, actor, { ...b, channel:'api', provenance:{ip:clientIp(req,env),userAgent:req.headers.get('user-agent'),identityType:'api'} }); if (!r.ok) return out(r); await maybeTriggers(pool, mailer, env, orgId, 'created', r.ticket.number, String(b.body || '')); await emitHook(pool, orgId, 'ticket.created', r.ticket.number); return json(201, { ticket: r.ticket }); }
     return json(405, { error: 'Method not allowed.' });
   }
   if (!parts[2]) {
