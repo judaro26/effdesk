@@ -65,3 +65,68 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
 .perf-finding.critical{border-left-color:#cc3340}
 .perf-finding.success{border-left-color:#2e9e5b}
 @media(max-width:760px){.perf-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.perf-table{font-size:13px}}
+
+
+/* Platform Admin 2.0 — calmer hierarchy, clearer controls, and responsive workspace. */
+body{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 5%,var(--bg)) 0, var(--bg) 260px);min-height:100vh}
+header{border-bottom:1px solid var(--line);box-shadow:0 2px 14px rgba(20,30,50,.035)}
+header .in{min-height:62px}
+main{max-width:1480px;padding-top:26px;padding-bottom:64px}
+.admin-hero{position:relative;overflow:hidden;display:flex;align-items:flex-end;justify-content:space-between;gap:22px;margin:4px 0 24px;padding:26px 28px;border:1px solid color-mix(in srgb,var(--accent) 22%,var(--line));border-radius:20px;background:linear-gradient(120deg,color-mix(in srgb,var(--accent) 13%,var(--card)),var(--card) 68%);box-shadow:0 10px 30px rgba(20,30,50,.045)}
+.admin-hero:after{content:"";position:absolute;width:260px;height:260px;right:5%;top:-190px;border-radius:50%;border:1px solid color-mix(in srgb,var(--accent) 20%,transparent);box-shadow:0 0 0 24px color-mix(in srgb,var(--accent) 4%,transparent),0 0 0 52px color-mix(in srgb,var(--accent) 3%,transparent);pointer-events:none}
+.admin-hero-copy{position:relative;z-index:1;max-width:720px}
+.admin-kicker{display:flex;align-items:center;gap:8px;margin:0 0 8px;color:var(--accent);font-size:11px;font-weight:750;letter-spacing:.13em;text-transform:uppercase}
+.admin-kicker:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 13%,transparent)}
+.admin-hero h1{margin:0;font-size:clamp(26px,3vw,34px);line-height:1.12;letter-spacing:-.04em}
+.admin-hero p{margin:9px 0 0;color:var(--muted);font-size:14px;line-height:1.6}
+.admin-hero-meta{position:relative;z-index:1;display:flex;align-items:center;gap:9px;flex:none;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--card) 85%,transparent);font-size:12px;font-weight:650;color:var(--muted)}
+.admin-hero-meta .secure-dot{width:8px;height:8px;border-radius:50%;background:#249b68;box-shadow:0 0 0 4px color-mix(in srgb,#249b68 12%,transparent)}
+.adm{grid-template-columns:252px minmax(0,1fr);gap:22px}
+.admnav{top:18px;gap:15px;padding:12px;border-radius:17px;box-shadow:0 6px 24px rgba(20,30,50,.035)}
+.navhead{padding:0 10px;margin-bottom:6px;font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+.admnav a{min-height:40px;padding:9px 11px;border-radius:10px;font-size:13px;font-weight:550;color:var(--muted);transition:background .16s,border-color .16s,color .16s}
+.admnav a:hover{background:color-mix(in srgb,var(--accent) 6%,var(--bg));color:var(--ink)}
+.admnav a[aria-current=page]{background:color-mix(in srgb,var(--accent) 10%,var(--card));border-color:color-mix(in srgb,var(--accent) 20%,var(--line));box-shadow:inset 3px 0 0 var(--accent);color:var(--ink);font-weight:700}
+.admin-nav-search{width:100%;height:38px;margin:0 0 2px;padding:8px 11px;border-radius:10px;font-size:12px;background:var(--bg)}
+.navgroup{display:flex;flex-direction:column;gap:3px}
+.admbody{padding:4px 0;min-width:0}
+.admbody>section{animation:adminPanelIn .18s ease-out}
+.admbody h2{font-size:23px;letter-spacing:-.025em}
+.admbody h3{font-size:14px;letter-spacing:-.01em}
+.admbody section>div>h2:first-child{margin-bottom:16px}
+.admbody .card,.admbody .erow,.admbody .srow{border-radius:15px;box-shadow:0 4px 18px rgba(20,30,50,.025)}
+.admbody .card{border:1px solid var(--line)}
+.tiles{display:grid;gap:12px}
+.tile{padding:16px 17px;background:var(--card);border:1px solid var(--line);box-shadow:0 3px 14px rgba(20,30,50,.025)}
+.tile .tv{font-size:27px;font-weight:750;letter-spacing:-.045em}
+.tile .tl{margin-top:5px;font-size:11px;font-weight:650;letter-spacing:.015em;color:var(--muted)}
+.health{gap:8px}
+.hitem{border-radius:11px;font-size:12px;padding:9px 12px}
+.tablewrap{border-radius:14px;box-shadow:0 3px 14px rgba(20,30,50,.025)}
+.adtable{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+.adtable th{position:sticky;top:0;background:var(--bg);color:var(--muted);font-size:10px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.adtable td{vertical-align:middle}
+.adtable tbody tr:hover{background:color-mix(in srgb,var(--accent) 4%,var(--card))}
+.btn{font-weight:650;transition:transform .14s,box-shadow .14s,border-color .14s}
+.btn:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(20,30,50,.08)}
+.btn:disabled{opacity:.55;cursor:not-allowed;transform:none;box-shadow:none}
+input,select,textarea{border-radius:10px}
+.fld{gap:6px}
+.fl{font-size:11px;letter-spacing:.025em;text-transform:uppercase}
+.msg{border:1px solid color-mix(in srgb,var(--line) 70%,transparent);backdrop-filter:blur(12px)}
+@keyframes adminPanelIn{from{opacity:.65;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:900px){.admin-hero{padding:22px}.adm{grid-template-columns:220px minmax(0,1fr);gap:15px}}
+@media(max-width:760px){
+ main{padding-top:14px}
+ .admin-hero{align-items:flex-start;flex-direction:column;gap:14px;margin:0 0 14px;padding:20px;border-radius:15px}
+ .admin-hero-meta{font-size:11px}
+ .adm{grid-template-columns:minmax(0,1fr);gap:12px}
+ .admnav{top:0;z-index:20;display:flex;flex-direction:column;gap:8px;padding:9px;border-radius:13px}
+ .admin-nav-search{flex:none}
+ .admnav .navgroup{display:flex;flex-direction:row;flex-wrap:nowrap;gap:4px;flex:none}
+ .admnav .navhead{display:none}
+ .admnav a{white-space:nowrap;min-height:38px;padding:8px 11px}
+ .admnav a[aria-current=page]{box-shadow:inset 0 -3px 0 var(--accent)}
+ .admbody h2{font-size:21px}
+}
+@media(prefers-reduced-motion:reduce){.admbody section>div,.btn{animation:none;transition:none}}
