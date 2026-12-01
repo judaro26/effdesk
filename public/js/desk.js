@@ -54,6 +54,8 @@
     var downloadWorkspaceZip = function () {
       if (workspaceExportUi.busy) return;
       workspaceExportUi.busy = true; workspaceExportUi.failed = false; workspaceExportUi.percent = null;
+      // Set the phase before drawing so the status panel exists on the first click.
+      updateWorkspaceExportUi('Preparing your workspace ZIP on the server…', null, false);
       draw(); updateWorkspaceExportUi('Preparing your workspace ZIP on the server…', null, false);
       fetchFn('/api/workspace-export?org=' + encodeURIComponent(orgId), { method: 'GET', credentials: 'same-origin' }).then(function (r) {
         if (!r.ok) return r.json().catch(function () { return {}; }).then(function (b) { throw new Error(b.error || 'The workspace export could not be created.'); });
