@@ -23,7 +23,7 @@ const dosDateTime = date => {
 const safePath = value => {
   const path = String(value || '').replace(/\\/g, '/').replace(/^\/+/, '');
   if (!path || path.split('/').some(part => !part || part === '.' || part === '..') || /[\u0000-\u001f]/.test(path)) throw new Error('Invalid ZIP entry path.');
-};
+  return path;
 };
 
 // entries: [{ name, data }]. Data may be a string, Buffer, or Uint8Array.
