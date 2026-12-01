@@ -87,6 +87,7 @@ try {
 }
 check('REST API tokens are limited to 300 requests per minute', burst.slice(0, 300).every(x => x.status === 404) && burst[300].status === 429);
 check('rate-limit response tells integrations when to retry', retry.status === 429 && retry.retryAfter === '60');
+const tk3 = await A(olivia, 'token-create', { name: 'Blocklist test' });
 check('exact requester email blocks are enforced by the shared blocklist', await (async () => {
   await pool.query("insert into platform_request_blocks(kind,value,reason,created_by) values('email','blocked@example.com','abuse','owner')");
   return await requesterEmailBlocked(pool,'BLOCKED@example.com') && !(await requesterEmailBlocked(pool,'other@example.com'));
@@ -95,10 +96,10 @@ check('domain blocks match every address at that domain', await (async () => {
   await pool.query("insert into platform_request_blocks(kind,value,reason,created_by) values('domain','blocked.test','abuse','owner')");
   return await requesterEmailBlocked(pool,'person@blocked.test') && !(await requesterEmailBlocked(pool,'person@other.test'));
 })());
-check('blocked requester emails cannot create API tickets', (await api(tk2.body.token,'POST','/tickets',{subject:'Blocked',body:'no',requesterEmail:'blocked@example.com'})).status===403);
+check('blocked requester emails cannot create API tickets', (await api(tk3.body.token,'POST','/tickets',{subject:'Blocked',body:'no',requesterEmail:'blocked@example.com'})).status===403);
 check('a blocked API credential is rejected before API access', await (async () => {
-  await pool.query("insert into platform_request_blocks(kind,value,org_id,token_id,reason,created_by) values('api_token',$1,$2,$3,'abuse','owner')",['acme:'+tk2.body.id,acme.id,tk2.body.id]);
-  return (await api(tk2.body.token,'GET','/tickets')).status===401;
+  await pool.query("insert into platform_request_blocks(kind,value,org_id,token_id,reason,created_by) values('api_token',$1,$2,$3,'abuse','owner')",['acme:'+tk3.body.id,acme.id,tk3.body.id]);
+  return (await api(tk3.body.token,'GET','/tickets')).status===401;
 })());
 check('a revoked token stops working at once', (await A(olivia, 'token-delete', { id: tk.body.id })).status === 200 && (await api(T, 'GET', '/tickets')).status === 401);
 done();
