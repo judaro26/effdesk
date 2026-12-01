@@ -24,8 +24,8 @@ const client = {
     if (sql.includes('from "organization"')) return { rows: [{ id: 'org-a', name: 'Acme', slug: 'acme', metadata: { environment: 'production' } }] };
     if (sql.includes('from member m')) return { rows: [{ id: 'member-1', role: 'owner', user_id: 'user-1', name: 'Owner', email: 'owner@example.test' }] };
     if (sql.includes('information_schema.tables')) return { rows: [
-      { table_name: 'tickets', columns: ['org_id', 'id', 'subject', 'access_token'] },
-      { table_name: 'chat_messages', columns: ['org_id', 'id', 'body', 'metadata'] },
+      { table_name: 'tickets', columns: JSON.stringify(['org_id', 'id', 'subject', 'access_token']) },
+      { table_name: 'chat_messages', columns: JSON.stringify(['org_id', 'id', 'body', 'metadata']) },
       { table_name: 'integration_connections', columns: ['org_id', 'id', 'credentials_ciphertext'] }
     ] };
     if (sql.includes('from "tickets"')) return { rows: [{ org_id: 'org-a', id: 't1', subject: 'Help' }] };
