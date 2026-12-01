@@ -188,7 +188,12 @@ await D(boss, 'settings-save', { signups: { open: true } });
 // ---- people
 check('searching people needs two characters', (await D(boss, 'user-search', { q: 'o' })).status === 400);
 const us = await D(boss, 'user-search', { q: 'OLIVIA' }); const ou = us.body.users[0];
-check('a person is found with their workspaces and sessions', ou.email === 'olivia@acme.test' && ou.orgs[0].slug === 'acme' && ou.orgs[0].role === 'owner' && ou.sessions >= 1);
+check('a person is found with their workspaces, MFA state and active sessions', ou.email === 'olivia@acme.test' && ou.orgs[0].slug === 'acme' && ou.orgs[0].role === 'owner' && ou.sessions >= 1 && Array.isArray(ou.active_sessions) && ou.active_sessions.length >= 1 && ou.two_factor_enabled === false);
+const annRecord = (await D(boss, 'user-search', { q: 'ann@' })).body.users[0], annSession = annRecord.active_sessions[0];
+check('a session cannot be revoked without a reason', (await D(boss, 'user-session-revoke', { userId: annRecord.id, sessionId: annSession.id })).status === 400);
+check('a session cannot be revoked with a different user id', (await D(boss, 'user-session-revoke', { userId: ou.id, sessionId: annSession.id, reason: 'Test boundary' })).status === 404);
+const revoked = await D(boss, 'user-session-revoke', { userId: annRecord.id, sessionId: annSession.id, reason: 'User reported a lost device' });
+check('the platform owner can revoke one active session with an audited reason', revoked.status === 200 && revoked.body.revoked === true && (await D(boss, 'user-search', { q: 'ann@' })).body.users[0].active_sessions.length === 0);
 const so = await D(boss, 'user-signout', { userId: ou.id }); check('signing someone out ends their sessions', so.body.signedOut >= 1 && (await A(olivia, 'list')).status === 401);
 await pool.query('update "user" set "emailVerified" = false where email = $1', ['ann@acme.test']); const ann2 = (await D(boss, 'user-search', { q: 'ann@' })).body.users[0]; await D(boss, 'user-verify', { userId: ann2.id });
 check('an address can be marked verified', (await pool.query('select "emailVerified" v from "user" where email = $1', ['ann@acme.test'])).rows[0].v === true);
