@@ -4,13 +4,10 @@ import { withOrg } from './db.js';
 import { cleanName } from './attachments.js';
 import { createZip } from './zip.js';
 
-const OMIT_TABLES = new Set([
-  'integration_connections', 'oauth_accounts', 'oauth_tokens', 'scim_tokens',
-  'api_tokens', 'sso_connections', 'sso_configurations', 'webhook_secrets',
-  'workspace_export_jobs'
-]);
+const OMIT_TABLES = /(?:integration|oauth|scim|api.?token|sso|webhook|secret|credential|workspace_export_job)/i;
 const SECRET_COLUMN = /(secret|token|password|private.?key|credential|cipher|authorization|api.?key|access.?key|refresh.?token)/i;
-const json = value => Buffer.from(JSON.stringify(value, (_, v) => typeof v === 'bigint' ? v.toString() : v, 2) + '\n', 'utf8');
+const stripSecrets = value => Array.isArray(value) ? value.map(stripSecrets) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).filter(([key]) => !SECRET_COLUMN.test(key)).map(([key, item]) => [key, stripSecrets(item)])) : value;
+const json = value => Buffer.from(JSON.stringify(stripSecrets(value), (_, v) => typeof v === 'bigint' ? v.toString() : v, 2) + '\n', 'utf8');
 const ident = value => '"' + String(value).replace(/"/g, '""') + '"';
 
 export async function collectWorkspaceExport(pool, store, orgId) {
@@ -43,7 +40,7 @@ export async function collectWorkspaceExport(pool, store, orgId) {
       group by t.table_name order by t.table_name`)).rows;
 
     for (const table of catalog) {
-      if (OMIT_TABLES.has(table.table_name)) continue;
+      if (OMIT_TABLES.test(table.table_name)) continue;
       const columns = (table.columns || []).filter(name => !SECRET_COLUMN.test(name));
       if (!columns.includes('org_id')) continue;
       const rows = (await c.query(`select ${columns.map(ident).join(',')} from ${ident(table.table_name)} where org_id=$1`, [orgId])).rows;
