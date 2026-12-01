@@ -5,7 +5,7 @@ import { cleanName } from './attachments.js';
 import { createZip } from './zip.js';
 
 const OMIT_TABLES = /(?:integration|oauth|scim|api.?token|sso|webhook|secret|credential|workspace_export_job)/i;
-const SECRET_COLUMN = /(secret|token|password|private.?key|credential|cipher|authorization|api.?key|access.?key|refresh.?token)/i;
+const SECRET_COLUMN = /(secret|token|password|private.?key|credential|cipher|encrypt|authorization|api.?key|access.?key|refresh.?token|cookie|bearer|signing.?key|hmac)/i;
 const stripSecrets = value => Array.isArray(value) ? value.map(stripSecrets) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).filter(([key]) => !SECRET_COLUMN.test(key)).map(([key, item]) => [key, stripSecrets(item)])) : value;
 const json = value => Buffer.from(JSON.stringify(stripSecrets(value), (_, v) => typeof v === 'bigint' ? v.toString() : v, 2) + '\n', 'utf8');
 const ident = value => '"' + String(value).replace(/"/g, '""') + '"';
