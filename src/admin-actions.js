@@ -140,8 +140,8 @@ export async function run(action, b, { pool, mailer, env = process.env, actor })
       const kind=clean(b.kind,20), reason=clean(b.reason,500);
       if(!reason) return fail('Add a reason for this block.');
       let value='', orgId=null, tokenId=null;
-      if(kind==='email') { value=clean(b.value,254).toLowerCase(); if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(value)) return fail('Enter a valid email address.'); }
-      else if(kind==='domain') { value=clean(b.value,253).toLowerCase().replace(/^@/,''); if(!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/.test(value)) return fail('Enter a valid email domain.'); }
+      if(kind==='email') { value=clean(b.value,254).toLowerCase(); if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)) return fail('Enter a valid email address.'); }
+      else if(kind==='domain') { value=clean(b.value,253).toLowerCase().replace(/^@/,''); if(!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(value)) return fail('Enter a valid email domain.'); }
       else if(kind==='api_token') {
         tokenId=Number(b.tokenId); const slug=clean(b.orgSlug,60).toLowerCase();
         if(!Number.isSafeInteger(tokenId)||tokenId<1||!slug) return fail('Choose an API credential.');
