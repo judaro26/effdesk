@@ -149,9 +149,10 @@ export async function run(action, b, { pool, mailer, env = process.env, actor })
       else if(kind==='api_token') {
         tokenId=Number(b.tokenId); const slug=clean(b.orgSlug,60).toLowerCase();
         if(!Number.isSafeInteger(tokenId)||tokenId<1||!slug) return fail('Choose an API credential.');
-        const t=(await pool.query('select t.id,o.id as org_id from api_tokens t join "organization" o on o.id=t.org_id where t.id=$1 and o.slug=$2',[tokenId,slug])).rows[0];
+        const org=(await pool.query('select id from "organization" where slug=$1',[slug])).rows[0];
+        const t=org && await withOrg(pool,org.id,async c=>(await c.query('select id,name,prefix from api_tokens where org_id=$1 and id=$2',[org.id,tokenId])).rows[0]);
         if(!t) return fail('That API credential could not be found.',404);
-        orgId=t.org_id; value=slug+' · '+t.name+' · …'+t.prefix;
+        orgId=org.id; value=slug+' · '+t.name+' · …'+t.prefix;
       } else return fail('Choose email, domain, or API credential.');
       const expires=b.expiresAt?new Date(b.expiresAt):null;
       if(expires&&(!Number.isFinite(expires.getTime())||expires<=new Date())) return fail('Expiration must be in the future.');
