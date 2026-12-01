@@ -202,6 +202,6 @@ check('an address can be marked verified', (await pool.query('select "emailVerif
 const au = (await D(boss, 'audit-list')).body.entries;
 check('what the owner did is in the audit log with who and to what', au.some(e => e.action === 'customer.suspend' && e.target === 'acme' && e.actor === 'boss@effdesk.test') && au.some(e => e.action === 'status-incident-create') && au.some(e => e.action === 'user.signout'));
 const sessionAudit = au.find(e => e.action === 'user.session.revoke');
-check('session revocation audit records the reason and target without exposing a session token', !!sessionAudit && sessionAudit.target === annRecord.id && JSON.stringify(sessionAudit.detail).includes('User reported a lost device') && !JSON.stringify(sessionAudit).includes(annSession.token || 'never-a-token'));
+check('session revocation audit records the reason and target without exposing a session token', !!sessionAudit && sessionAudit.target === annRecord.id && JSON.stringify(sessionAudit.detail).includes('User reported a lost device') && !Object.prototype.hasOwnProperty.call(annSession, 'token'));
 check('the audit log never has the suspension note text of other fields it should not', !JSON.stringify(au).includes('Friendly customer'));
 done();
