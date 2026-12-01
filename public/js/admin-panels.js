@@ -251,17 +251,39 @@
       box.appendChild(el('h3',{},'Active blocks'));box.appendChild(out);panels.blocks={el:box,load:load};
     })();
 
-    // ---------- Activity
+    // ---------- Activity and audit review
     (function () {
-      var box = el('div', { 'data-activity': '1' }), out = el('div', { class: 'tablewrap' });
+      var box = el('div', { 'data-activity': '1' }), out = el('div', { class: 'tablewrap' }), rows = [];
+      var query = el('input', { type: 'search', 'aria-label': 'Filter audit activity', placeholder: 'Filter actor, action or target…' });
+      var actionFilter = el('select', { 'aria-label': 'Filter by action' }, el('option', { value: '' }, 'All actions'));
+      function draw() {
+        clear(out);
+        var term = query.value.trim().toLowerCase(), action = actionFilter.value;
+        var visible = rows.filter(function (e) {
+          var hay = [e.actor, e.action, e.target, typeof e.detail === 'string' ? e.detail : JSON.stringify(e.detail || {})].join(' ').toLowerCase();
+          return (!action || e.action === action) && (!term || hay.indexOf(term) >= 0);
+        });
+        if (!visible.length) return out.appendChild(el('div', { class: 'empty' }, rows.length ? 'No activity matches these filters.' : 'Nothing yet. Platform-owner changes are recorded here.'));
+        out.appendChild(el('table', { class: 'adtable' }, el('thead', {}, el('tr', {}, ['When', 'Who', 'Action', 'Target', 'Recorded details'].map(function (h) { return el('th', { scope: 'col' }, h); }))), el('tbody', {}, visible.map(function (e) {
+          var detail = e.detail ? (typeof e.detail === 'string' ? e.detail : JSON.stringify(e.detail)) : '';
+          return el('tr', {}, el('td', {}, new Date(e.at).toLocaleString()), el('td', {}, e.actor || ''), el('td', {}, e.action || ''), el('td', {}, e.target || ''), el('td', {}, detail));
+        }))));
+      }
       function load() {
-        return act('audit-list', { limit: 150 }).then(function (r) {
+        return act('audit-list', { limit: 500 }).then(function (r) {
           clear(out); if (!r.ok) return out.appendChild(el('p', { class: 'msg err' }, r.body.error || 'Could not load.'));
-          if (!r.body.entries.length) return out.appendChild(el('div', { class: 'empty' }, 'Nothing yet. Every change made in this console is recorded here.'));
-          out.appendChild(el('table', { class: 'adtable' }, el('thead', {}, el('tr', {}, ['When', 'Who', 'What', 'On'].map(function (h) { return el('th', { scope: 'col' }, h); }))), el('tbody', {}, r.body.entries.map(function (e) { return el('tr', {}, el('td', {}, new Date(e.at).toLocaleString()), el('td', {}, e.actor), el('td', {}, e.action), el('td', {}, e.target || '')); }))));
+          rows = r.body.entries || [];
+          var known = {}; rows.forEach(function (e) { if (e.action) known[e.action] = true; });
+          clear(actionFilter); actionFilter.appendChild(el('option', { value: '' }, 'All actions'));
+          Object.keys(known).sort().forEach(function (a) { actionFilter.appendChild(el('option', { value: a }, a)); });
+          draw();
         });
       }
-      box.appendChild(el('div', { class: 'phead' }, el('h2', {}, 'Activity'))); box.appendChild(el('p', { class: 'm' }, 'What owners changed in this console.')); box.appendChild(out); panels.activity = { el: box, load: load };
+      query.addEventListener('input', draw); actionFilter.addEventListener('change', draw);
+      box.appendChild(el('div', { class: 'phead' }, el('h2', {}, 'Activity & audit trail')));
+      box.appendChild(el('p', { class: 'm' }, 'A searchable record of privileged platform changes, including the administrator, time, target and recorded action details. Use this to review administrative activity and investigate unexpected changes.'));
+      box.appendChild(el('div', { class: 'bar' }, query, ' ', actionFilter, ' ', el('button', { type: 'button', class: 'btn l', onclick: load }, 'Refresh')));
+      box.appendChild(out); panels.activity = { el: box, load: load };
     })();
 
     // ---------- Overview health strip
