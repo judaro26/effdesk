@@ -152,8 +152,9 @@ export async function run(action, b, { pool, mailer, env = process.env, actor })
       const expires=b.expiresAt?new Date(b.expiresAt):null;
       if(expires&&(!Number.isFinite(expires.getTime())||expires<=new Date())) return fail('Expiration must be in the future.');
       const existing=kind==='api_token'
-        ? await pool.query("select id from platform_request_blocks where kind='api_token' and org_id=$1 and token_id=$2 and revoked_at is null and (expires_at is null or expires_at > now())",[orgId,tokenId])
-        : await pool.query('select id from platform_request_blocks where kind=$1 and value=$2 and revoked_at is null and (expires_at is null or expires_at > now())',[kind,value]);
+        ? await pool.query("select id from platform_request_blocks where kind='api_token' and org_id=$1 and token_id=$2 and revoked_at is null",[orgId,tokenId])
+        : await pool.query('select id from platform_request_blocks where kind=$1 and value=$2 and revoked_at is null',[kind,value]);
+      if(existing.rowCount && (!existing.rows[0].expires_at || new Date(existing.rows[0].expires_at) > new Date())) return fail('That item is already blocked.',409);
       if(existing.rowCount) {
         const prior=existing.rows[0];
         const refreshed=await pool.query('update platform_request_blocks set reason=$2,created_by=$3,created_at=now(),expires_at=$4 where id=$1 returning id',[prior.id,reason,actor,expires]);
