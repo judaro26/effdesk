@@ -40,7 +40,54 @@
     var ciOpen=false, ciRows=null, ciLoading=false, ciDetail=null, ciSelected=0, ciEditing=null, ciServices=[], ciVendors=[], ciContracts=[], ciLicenses=[], ciWarranty=[], ciLifecycleOpen=false, ciDiscoveryStatus=null, ciDiscoveryAgents=[], ciDiscoverySoftware=[], ciNewAgentToken='', ciNewAgentCommand='', ciNewAgentProvider='windows_agent', ciNewSnmpTargets='', ciLicenseReconciliation=[], ciOwnershipReport=null, ciCompliancePolicies=[], ciComplianceEvaluation=null;
     var changesOpen = false, changeRows = null, changeLoading = false, changeDetail = null, changeSelected = 0, changeCreating = false, changeStatus = '', changeRisk = '', changeServices = [], changeApprovalStages = [], cabPolicyOpen = false, cabPolicy = null, cabPolicyLoading = false;
     var saveFile = function (name, text, type) { var u = root.URL.createObjectURL(new root.Blob([text], { type: type })), a = doc.createElement('a'); a.href = u; a.download = name; doc.body.appendChild(a); a.click(); doc.body.removeChild(a); setTimeout(function () { root.URL.revokeObjectURL(u); }, 1000); };
-    var downloadWorkspaceZip = function () { fetchFn('/api/workspace-export?org=' + encodeURIComponent(orgId), { method: 'GET', credentials: 'same-origin' }).then(function (r) { if (!r.ok) return r.json().catch(function () { return {}; }).then(function (b) { throw new Error(b.error || 'The workspace export could not be created.'); }); return r.blob().then(function (blob) { var u = root.URL.createObjectURL(blob), a = doc.createElement('a'); a.href = u; a.download = 'effdesk-' + (slug || 'workspace') + '-workspace-export.zip'; doc.body.appendChild(a); a.click(); doc.body.removeChild(a); setTimeout(function () { root.URL.revokeObjectURL(u); }, 1000); say('Workspace ZIP downloaded. The export is recorded in the audit log.'); }); }).catch(function (e) { say(e.message || 'The workspace export failed.', true); }); };
+    var workspaceExportUi = { busy: false, phase: '', percent: null, failed: false };
+    var updateWorkspaceExportUi = function (phase, percent, failed) {
+      workspaceExportUi.phase = phase; workspaceExportUi.percent = percent; workspaceExportUi.failed = !!failed;
+      var status = doc.querySelector('[data-workspace-export-status]'), fill = doc.querySelector('[data-workspace-export-fill]'), value = doc.querySelector('[data-workspace-export-percent]'), bar = doc.querySelector('[data-workspace-export-bar]');
+      if (status) status.textContent = phase;
+      if (fill) { fill.style.width = percent === null ? '34%' : Math.max(0, Math.min(100, percent)) + '%'; fill.classList.toggle('indeterminate', percent === null && workspaceExportUi.busy); }
+      if (value) value.textContent = percent === null ? (workspaceExportUi.busy ? 'Working…' : '') : Math.round(percent) + '%';
+      if (bar) { if (percent === null) bar.removeAttribute('aria-valuenow'); else bar.setAttribute('aria-valuenow', String(Math.round(percent))); }
+      var panel = doc.querySelector('[data-workspace-export-panel]');
+      if (panel) panel.classList.toggle('is-error', !!failed);
+    };
+    var downloadWorkspaceZip = function () {
+      if (workspaceExportUi.busy) return;
+      workspaceExportUi.busy = true; workspaceExportUi.failed = false; workspaceExportUi.percent = null;
+      draw(); updateWorkspaceExportUi('Preparing your workspace ZIP on the server…', null, false);
+      fetchFn('/api/workspace-export?org=' + encodeURIComponent(orgId), { method: 'GET', credentials: 'same-origin' }).then(function (r) {
+        if (!r.ok) return r.json().catch(function () { return {}; }).then(function (b) { throw new Error(b.error || 'The workspace export could not be created.'); });
+        var total = Number(r.headers && r.headers.get ? r.headers.get('content-length') : 0);
+        if (!r.body || typeof r.body.getReader !== 'function') {
+          updateWorkspaceExportUi('Downloading your ZIP…', null, false);
+          return r.blob();
+        }
+        updateWorkspaceExportUi('Downloading your ZIP…', total > 0 ? 0 : null, false);
+        var reader = r.body.getReader(), chunks = [], loaded = 0;
+        var readNext = function () {
+          return reader.read().then(function (part) {
+            if (part.done) return new root.Blob(chunks, { type: 'application/zip' });
+            chunks.push(part.value); loaded += part.value.byteLength;
+            updateWorkspaceExportUi('Downloading your ZIP…', total > 0 ? Math.min(99, loaded / total * 100) : null, false);
+            return readNext();
+          });
+        };
+        return readNext();
+      }).then(function (blob) {
+        var u = root.URL.createObjectURL(blob), a = doc.createElement('a');
+        a.href = u; a.download = 'effdesk-' + (slug || 'workspace') + '-workspace-export.zip';
+        doc.body.appendChild(a); a.click(); doc.body.removeChild(a);
+        root.setTimeout(function () { root.URL.revokeObjectURL(u); }, 1000);
+        workspaceExportUi.busy = false; updateWorkspaceExportUi('Your workspace ZIP is ready and the download has started.', 100, false);
+        say('Workspace ZIP downloaded. The export is recorded in the audit log.');
+      }).catch(function (e) {
+        workspaceExportUi.busy = false; updateWorkspaceExportUi(e.message || 'The workspace export failed.', null, true);
+        say(e.message || 'The workspace export failed.', true);
+      }).finally(function () {
+        var button = doc.querySelector('[data-workspace-export-button]');
+        if (button) button.disabled = workspaceExportUi.busy;
+      });
+    };
     var externalIssueUi = {}, hlook = null, wst = null, statuses = [], mDetail = false, waCfg = null, waTpls = null, winClosed = false, tplSel = 0, tplVals = [], sending = false, others = [], othersSig = '', conflict = null, kbIndex = -1, helpOpen = false, pendingG = false, qSeq = 0, qItems = [], qSel = -1, routingCfg = null, myAvail = true, formsCfg = null, formEdit = null, mClosed = {}, agentOpen = '', agentInfo = {}, rolesCfg = null, auditCfg = null, exportCfg = null, auditFilter = '', auditWho = '', roleEdit = null, showTimeline = false, exportNotes = false, aiBusy = '', summaries = {}, mig = { provider: 'zendesk', sub: '', email: '', token: '', state: 'idle', log: [], tickets: 0, messages: 0, articles: 0, skipped: 0, note: '' }, hostSlug = '', myNo = '', contactProfile = null, contactRows = null, contactView = 'contacts', contactSearch = '', contactTimer = 0, contactOffset = 0, contactLimit = 50, contactTotal = 0, chatCfg = null, ssoCfg = null, support = false, supportEntered = false, supportAcc = null, fields = [], hoursCfg = null, picked = {}, team = null, tokens = null, newToken = '', rules = null, rulesLoading = false, rd = null, lifecyclePolicy = null, lifecyclePolicyLoading = false, myAvatar = null, hooks = null, newSecret = '', home = true, dash = null, dashError = '', dashLoading = false, dashRequestSeq = 0, features = [], queues = [], clients = [], macros = [], views = [], favorites = { queues: [], views: [] }, ticketColumns = ['status', 'number', 'subject', 'requester', 'priority', 'assignee', 'updated'], columnsOpen = false, ticketPrefsSig = '', ticketPrefsTimer = 0, columnFilterTimer = 0, labels = [], isAdmin = false, theme = 'classic', chatTheme = 'classic', manage = '', profile = false, report = null, reportDays = 30, translated = {}, notify = true, sla = null, editMsg = null, mergeArmed = false, macroPatch = null, sendStatus = '', savingView = false, menuOpen = false, mEdit = null, contactProfile = null, contactRows = null, contactView = 'contacts', contactSearch = '';
     var locale = 'en', lastComposeInputAt = 0, ticketHistoryLoading = false;
     function draftStorageKey(number) { return 'effdesk_draft:' + orgId + ':' + meId + ':' + Number(number); }
@@ -2787,7 +2834,8 @@
         else {
           var parts = []; for (var pi = 1; pi <= exportCfg.parts; pi++) parts.push(pi);
           body = el('div', { class: 'mlist' }, el('p', { class: 'm' }, 'Your data is yours. Download a complete ZIP of workspace-scoped records, Live Chat conversations and messages, and available stored attachments and Help Center images. Credential stores and secret material are intentionally excluded. Every ZIP download is recorded in the audit log. ' + exportCfg.tickets + ' tickets are available in the legacy JSON export below.'),
-            el('div', { class: 'bar' }, el('button', { type: 'button', class: 'btn', onclick: downloadWorkspaceZip }, 'Download complete workspace (ZIP)'), el('button', { type: 'button', class: 'btn l', 'data-export-csv': '1', onclick: function () { api('export-tickets-csv').then(function (x) { if (!x.ok) return say(x.body.error, true); saveFile(x.body.filename, x.body.csv, 'text/csv'); }); } }, 'Ticket list (CSV)')),
+            el('div', { class: 'bar' }, el('button', { type: 'button', class: 'btn', 'data-workspace-export-button': '1', disabled: workspaceExportUi.busy, onclick: downloadWorkspaceZip }, workspaceExportUi.busy ? 'Preparing workspace ZIP…' : 'Download complete workspace (ZIP)'), el('button', { type: 'button', class: 'btn l', 'data-export-csv': '1', onclick: function () { api('export-tickets-csv').then(function (x) { if (!x.ok) return say(x.body.error, true); saveFile(x.body.filename, x.body.csv, 'text/csv'); }); } }, 'Ticket list (CSV)')),
+            workspaceExportUi.phase ? el('div', { class: 'workspace-export-status', 'data-workspace-export-panel': '1' }, el('div', { class: 'workspace-export-status-head' }, el('span', { 'data-workspace-export-status': '1' }, workspaceExportUi.phase), el('strong', { 'data-workspace-export-percent': '1' }, workspaceExportUi.percent === null ? (workspaceExportUi.busy ? 'Working…' : '') : Math.round(workspaceExportUi.percent) + '%')), el('div', { class: 'workspace-export-track', role: 'progressbar', 'aria-label': 'Workspace ZIP export progress', 'aria-valuemin': '0', 'aria-valuemax': '100', ...(workspaceExportUi.percent === null ? {} : { 'aria-valuenow': String(Math.round(workspaceExportUi.percent)) }), 'data-workspace-export-bar': '1' }, el('div', { class: 'workspace-export-fill' + (workspaceExportUi.percent === null && workspaceExportUi.busy ? ' indeterminate' : ''), style: 'width:' + (workspaceExportUi.percent === null ? '34%' : Math.round(workspaceExportUi.percent) + '%'), 'data-workspace-export-fill': '1' }))) : null,
             el('h3', {}, 'Everything (JSON)'), el('div', { class: 'bar' }, parts.map(function (n) { return el('button', { type: 'button', class: 'btn l', 'data-export-part': String(n), onclick: function () { api('export-data', { part: n }).then(function (x) { if (!x.ok) return say(x.body.error, true); saveFile(x.body.filename, x.body.json, 'application/json'); }); } }, 'Part ' + n); })));
         }
       } else if (manage === 'routing') {
