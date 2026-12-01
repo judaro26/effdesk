@@ -180,9 +180,21 @@ export async function run(action, b, { pool, mailer, env = process.env, actor })
     // ----- people
     case 'user-search': {
       const q = clean(b.q, 100).toLowerCase(); if (q.length < 2) return fail('Type at least two characters of a name or email.');
-      const users = (await pool.query(`select u.id, u.name, u.email, u."emailVerified" as verified, u."createdAt" as created_at, (select max(s."updatedAt") from session s where s."userId" = u.id) as last_active, (select count(*)::int from session s where s."userId" = u.id and s."expiresAt" > now()) as sessions from "user" u where lower(u.email) like $1 or lower(u.name) like $1 order by u."createdAt" desc limit 20`, ['%' + q.replace(/[%_]/g, '') + '%'])).rows;
-      for (const u of users) u.orgs = (await pool.query('select o.name, o.slug, m.role from member m join "organization" o on o.id = m."organizationId" where m."userId" = $1 order by o.name', [u.id])).rows;
+      const users = (await pool.query(`select u.id, u.name, u.email, u."emailVerified" as verified, u."twoFactorEnabled" as two_factor_enabled, u."createdAt" as created_at, (select max(s."updatedAt") from session s where s."userId" = u.id) as last_active, (select count(*)::int from session s where s."userId" = u.id and s."expiresAt" > now()) as sessions from "user" u where lower(u.email) like $1 or lower(u.name) like $1 order by u."createdAt" desc limit 20`, ['%' + q.replace(/[%_]/g, '') + '%'])).rows;
+      for (const u of users) {
+        u.orgs = (await pool.query('select o.name, o.slug, m.role from member m join "organization" o on o.id = m."organizationId" where m."userId" = $1 order by o.name', [u.id])).rows;
+        u.active_sessions = (await pool.query(`select id, "createdAt" as created_at, "updatedAt" as last_active, "expiresAt" as expires_at, "ipAddress" as ip_address, left(coalesce("userAgent", ''), 240) as user_agent from session where "userId" = $1 and "expiresAt" > now() order by "updatedAt" desc limit 25`, [u.id])).rows;
+      }
       return { ok: true, users };
+    }
+    case 'user-session-revoke': {
+      const userId = clean(b.userId, 80), sessionId = clean(b.sessionId, 128), reason = clean(b.reason, 300);
+      if (!userId || !sessionId) return fail('Choose a session to revoke.');
+      if (!reason) return fail('Add a reason for revoking this session.');
+      const r = await pool.query('delete from session where id = $1 and "userId" = $2 returning id', [sessionId, userId]);
+      if (!r.rowCount) return fail('That session is no longer active. Refresh the person record.', 404);
+      await audit(pool, actor, 'user.session.revoke', userId, { sessionId, reason });
+      return { ok: true, revoked: true };
     }
     case 'user-signout': { const r = await pool.query('delete from session where "userId" = $1', [clean(b.userId, 80)]); await audit(pool, actor, 'user.signout', b.userId, { sessions: r.rowCount }); return { ok: true, signedOut: r.rowCount }; }
     case 'user-verify': { const r = await pool.query('update "user" set "emailVerified" = true where id = $1 and "emailVerified" = false', [clean(b.userId, 80)]); await audit(pool, actor, 'user.verify', b.userId, {}); return { ok: true, changed: r.rowCount }; }
