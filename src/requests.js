@@ -67,6 +67,7 @@ export async function submit(pool, env, org, input, { mailer, custom = false, fi
   if (st === 'fast') return fail('That was quick. Wait a moment and send again.', 429, { retry: true });
   const email = clean(input.email, 254).toLowerCase(), name = clean(input.name, 100), subject = clean(input.subject, 200), body = clean(input.description, 5000);
   if (!isEmail(email)) return fail('Enter a valid email address so we can reply.', 400, { field: 'email' });
+  if (await requesterEmailBlocked(pool, email)) return fail('We cannot accept requests from this email address.', 403, { field: 'email' });
   if (!subject) return fail('Give your request a subject.', 400, { field: 'subject' });
   if (!body) return fail('Describe what you need.', 400, { field: 'description' });
   let form = null;
