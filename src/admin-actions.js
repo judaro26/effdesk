@@ -1,5 +1,6 @@
 // src/admin-actions.js: EVERYTHING THE PLATFORM OWNER CAN DO from the admin console, behind one door (POST /api/admin/do { action, ... }, platform owners only; see handlers.js). Every change is written to the platform audit log with who did it.
 import { dropEntitlements } from './billing.js';
+import { withOrg } from './db.js';
 import crypto from 'node:crypto';
 import { listErrors, setResolved, deleteError, openCount, recordError } from './errors.js';
 import * as status from './status.js';
@@ -127,14 +128,17 @@ export async function run(action, b, { pool, mailer, env = process.env, actor })
     case 'blocks-list': {
       const [emails, tokens] = await Promise.all([
         pool.query("select id,kind,value,reason,created_by,created_at,expires_at from platform_request_blocks where revoked_at is null and (expires_at is null or expires_at > now()) and kind <> 'api_token' order by created_at desc limit 500"),
-        pool.query(`select b.id,b.reason,b.created_by,b.created_at,b.expires_at,o.slug as org_slug,t.name as token_name,t.prefix as token_prefix
-          from platform_request_blocks b join "organization" o on o.id=b.org_id left join api_tokens t on t.org_id=b.org_id and t.id=b.token_id
-          where b.revoked_at is null and (b.expires_at is null or b.expires_at > now()) and b.kind='api_token' order by b.created_at desc limit 500`)
+        pool.query("select id,value,reason,created_by,created_at,expires_at from platform_request_blocks where revoked_at is null and (expires_at is null or expires_at > now()) and kind='api_token' order by created_at desc limit 500")
       ]);
       return { ok:true, blocks:emails.rows, tokens:tokens.rows };
     }
     case 'blocks-token-options': {
-      return { ok:true, tokens:(await pool.query(`select t.id,t.name,t.prefix,o.slug as org_slug from api_tokens t join "organization" o on o.id=t.org_id order by o.slug,t.name limit 1000`)).rows };
+      const orgs=(await pool.query('select id,slug from "organization" order by slug')).rows;
+      const groups=await Promise.all(orgs.map(o=>withOrg(pool,o.id,async c=>{
+        const rows=(await c.query('select id,name,prefix from api_tokens where org_id=$1 order by name',[o.id])).rows;
+        return rows.map(t=>({...t,org_slug:o.slug}));
+      })));
+      return {ok:true,tokens:groups.flat().slice(0,1000)};
     }
     case 'blocks-add': {
       const kind=clean(b.kind,20), reason=clean(b.reason,500);
@@ -147,7 +151,7 @@ export async function run(action, b, { pool, mailer, env = process.env, actor })
         if(!Number.isSafeInteger(tokenId)||tokenId<1||!slug) return fail('Choose an API credential.');
         const t=(await pool.query('select t.id,o.id as org_id from api_tokens t join "organization" o on o.id=t.org_id where t.id=$1 and o.slug=$2',[tokenId,slug])).rows[0];
         if(!t) return fail('That API credential could not be found.',404);
-        orgId=t.org_id; value=slug+':'+tokenId;
+        orgId=t.org_id; value=slug+' · '+t.name+' · …'+t.prefix;
       } else return fail('Choose email, domain, or API credential.');
       const expires=b.expiresAt?new Date(b.expiresAt):null;
       if(expires&&(!Number.isFinite(expires.getTime())||expires<=new Date())) return fail('Expiration must be in the future.');
