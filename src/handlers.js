@@ -697,6 +697,11 @@ export async function inboundEmail(req, { pool, store, mailer, env = process.env
     const r = await fetchFn(`https://api.resend.com/emails/receiving/${encodeURIComponent(ev.data.email_id)}`, { headers: { Authorization: `Bearer ${env.RESEND_API_KEY}` } });
     if (!r.ok) throw new Error('status ' + r.status); full = await r.json();
   } catch (e) { console.warn('could not fetch the received email:', e.message); return json(502, { error: 'Could not fetch the message.' }); }
+  const inboundSender = parseAddress(full.from || ev.data.from).email;
+  if (await requesterEmailBlocked(pool, inboundSender)) {
+    await pool.query("insert into webhook_events (id, provider, type) values ($1,'resend','email.received') on conflict do nothing", [evId]);
+    return json(200, { ok: true, blocked: true });
+  }
   const preparedInline = prepareInlineDataImages(full.html || '');
   const res = await handleInbound(pool, env, { from: full.from || ev.data.from, to: full.to || ev.data.to, receivedFor: full.received_for || ev.data.received_for, messageId: full.message_id || ev.data.message_id, subject: full.subject || ev.data.subject, text: full.text, html: preparedInline.html, headers: full.headers, authentication: full.authentication, attachments: full.attachments || ev.data.attachments });
   if (res.ok && res.messageRowId) {
