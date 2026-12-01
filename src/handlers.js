@@ -1,6 +1,7 @@
 // src/handlers.js: THE API, as plain functions of (Request, deps) → Response, so the tests can call them without Netlify. The files in netlify/functions only wire these to addresses.
 import crypto from 'node:crypto';
 import { PRODUCT, platformAdmins } from './config.js';
+import { platformAdminAccess } from './platform-admin-security.js';
 import { signupContext } from './auth.js';
 import { getEntitlements, dropEntitlements, seatsUsed, checkoutConfig, verifySignature, applyPaddleEvent } from './billing.js';
 import { grantLicense, revokeLicense } from './license.js';
@@ -147,7 +148,7 @@ export async function checkout(req, { pool, auth, env = process.env }) {
 export async function license(req, { pool, auth }) {
   if (req.method !== 'POST' && req.method !== 'DELETE') return json(405, { error: 'Method not allowed.' });
   const s = await session(auth, req); if (!s) return json(401, { error: 'Sign in first.' });
-  if (!s.user.emailVerified || !platformAdmins().includes(String(s.user.email).toLowerCase())) return json(403, { error: 'Only the platform owner can do that.' });
+  const platformAccess = await platformAdminAccess(pool, s.user); if (!platformAccess.ok) return json(platformAccess.status, { error: platformAccess.error, code: platformAccess.code });
   const b = await readJson(req); if (!b) return json(400, { error: 'That request could not be read.' });
   let orgId = String(b.orgId || ''); if (!orgId && b.slug) orgId = (await pool.query('select id from "organization" where slug = $1', [String(b.slug)])).rows[0]?.id || '';
   if (!orgId) return json(404, { error: 'No such organization.' });
@@ -185,6 +186,7 @@ export async function tickets(req, { pool, auth, mailer, store, env = process.en
   const orgId = String(b.orgId || ''); let role = orgId && await roleIn(pool, s.user.id, orgId), support = false;
   // The platform owner may look in read-only; access is logged server-side before data is returned.
   if (!role && orgId && s.user.emailVerified && platformAdmins().includes(String(s.user.email).toLowerCase())) {
+    const platformAccess = await platformAdminAccess(pool, s.user); if (!platformAccess.ok) return json(platformAccess.status, { error: platformAccess.error, code: platformAccess.code });
     if (!SUPPORT_READ.has(String(b.action))) return json(403, { error: 'This is the read-only support view. Nothing can be changed here.', support: true });
     role = 'admin'; support = true;
   }
@@ -969,7 +971,7 @@ export async function helpCenter(req, { pool, mailer, store, env = process.env, 
 export async function importData(req, { pool, auth }) {
   if (req.method !== 'POST') return json(405, { error: 'Method not allowed.' });
   const s = await session(auth, req); if (!s) return json(401, { error: 'Sign in first.' });
-  if (!s.user.emailVerified || !platformAdmins().includes(String(s.user.email).toLowerCase())) return json(403, { error: 'Only the platform owner can do that.' });
+  const platformAccess = await platformAdminAccess(pool, s.user); if (!platformAccess.ok) return json(platformAccess.status, { error: platformAccess.error, code: platformAccess.code });
   const b = await readJson(req, 5500000); if (!b) return json(400, { error: 'That file could not be read, or it is too large (5 MB at a time).' });
   const org = await orgBySlug(pool, b.orgSlug); if (!org) return json(404, { error: 'No such organization.' });
   const r = await importMdv(pool, org.id, b.data, { dryRun: b.dryRun === true });
@@ -1047,7 +1049,7 @@ export async function apiV1(req, { pool, mailer, env = process.env }) {
 export async function platformList(req, { pool, auth }) {
   if (req.method !== 'GET') return json(405, { error: 'Method not allowed.' });
   const s = await session(auth, req); if (!s) return json(401, { error: 'Sign in first.' });
-  if (!s.user.emailVerified || !platformAdmins().includes(String(s.user.email).toLowerCase())) return json(403, { error: 'Only the platform owner can do that.' });
+  const platformAccess = await platformAdminAccess(pool, s.user); if (!platformAccess.ok) return json(platformAccess.status, { error: platformAccess.error, code: platformAccess.code });
   const r = await platformCustomers(pool);
   if (new URL(req.url).searchParams.get('format') === 'csv') return new Response(customersCsv(r.customers), { status: 200, headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="effdesk-customers.csv"', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
   return json(200, r);
@@ -1057,7 +1059,7 @@ export async function platformList(req, { pool, auth }) {
 export async function platformCustomer(req, { pool, auth }) {
   if (req.method !== 'GET') return json(405, { error: 'Method not allowed.' });
   const s = await session(auth, req); if (!s) return json(401, { error: 'Sign in first.' });
-  if (!s.user.emailVerified || !platformAdmins().includes(String(s.user.email).toLowerCase())) return json(403, { error: 'Only the platform owner can do that.' });
+  const platformAccess = await platformAdminAccess(pool, s.user); if (!platformAccess.ok) return json(platformAccess.status, { error: platformAccess.error, code: platformAccess.code });
   const r = await customerDetail(pool, new URL(req.url).searchParams.get('slug'));
   return r.ok ? json(200, r) : json(r.status, { error: r.error });
 }
