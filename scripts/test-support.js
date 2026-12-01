@@ -28,8 +28,28 @@ const call = async (who, body) => { const r = await tickets(new Request('http://
 const A = (who, action, extra = {}) => call(who, { orgId: acme.id, action, ...extra }), B = (who, action, extra = {}) => call(who, { orgId: beta.id, action, ...extra });
 import { runUsage, runUsageAlerts, usageHistory, countApiCall, customerDetail } from '../src/support.js';
 process.env.PLATFORM_ADMIN_EMAILS = 'root@effdesk.test';
-const root = await signUp('root@effdesk.test', 'Root'); await pool.query(`update "user" set "emailVerified" = true, "twoFactorEnabled" = true where email = 'root@effdesk.test'`);
-const rs = await auth.api.signInEmail({ body: { email: 'root@effdesk.test', password: PW }, returnHeaders: true }), root2 = { cookie: rs.headers.get('set-cookie').split(/,(?=[^;]+=)/).map(c => c.split(';')[0]).join('; ') };      // a fresh sign in now that the email is verified
+const root = await signUp('root@effdesk.test', 'Root');
+await pool.query(`update "user" set "emailVerified" = true where email = 'root@effdesk.test'`);
+const cookieFrom = headers => headers.get('set-cookie').split(/,(?=[^;]+=)/).map(c => c.split(';')[0]).join('; ');
+const decodeBase32 = value => {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = '', out = [];
+  for (const ch of value.toUpperCase().replace(/=+$/, '')) bits += alphabet.indexOf(ch).toString(2).padStart(5, '0');
+  for (let i = 0; i + 8 <= bits.length; i += 8) out.push(parseInt(bits.slice(i, i + 8), 2));
+  return Buffer.from(out);
+};
+const totp = secret => {
+  const counter = Math.floor(Date.now() / 30000), msg = Buffer.alloc(8);
+  msg.writeBigUInt64BE(BigInt(counter));
+  const digest = crypto.createHmac('sha1', decodeBase32(secret)).update(msg).digest(), offset = digest[digest.length - 1] & 15;
+  const binary = ((digest[offset] & 127) << 24) | ((digest[offset + 1] & 255) << 16) | ((digest[offset + 2] & 255) << 8) | (digest[offset + 3] & 255);
+  return String(binary % 1000000).padStart(6, '0');
+};
+// Exercise Better Auth's actual TOTP enrollment and verification flow; setting the DB flag alone is not a valid MFA fixture.
+const enabled = await auth.api.enableTwoFactor({ body: { password: PW, method: 'totp' }, headers: root.headers, returnHeaders: true });
+const totpSecret = new URL(enabled.response.totpURI).searchParams.get('secret');
+const verified = await auth.api.verifyTOTP({ body: { code: totp(totpSecret), trustDevice: false }, headers: root.headers, returnHeaders: true });
+const root2 = { cookie: cookieFrom(verified.headers) };
+check('platform-owner test session is issued only after completing the TOTP challenge', !!(await auth.api.getSession({ headers: new Headers({ cookie: root2.cookie }) }))?.user?.id);
 await A(olivia, 'mail-save', { inbox: 'acme', replyMode: 'ticket' });
 const mk = async s => (await A(olivia, 'create', { subject: s, body: 'x', requesterEmail: 'c@x.co' })).body.ticket;
 const t1 = await mk('One'); await A(olivia, 'reply', { number: t1.number, body: 'hello' });
