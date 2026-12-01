@@ -201,6 +201,36 @@
       box.appendChild(el('div', { class: 'bar' }, q, ' ', el('button', { type: 'button', class: 'btn', 'data-user-search': '1', onclick: go }, 'Search'))); box.appendChild(out); panels.users = { el: box, load: function () { return Promise.resolve(); } };
     })();
 
+    // ---------- Blocked requesters and API credentials
+    (function () {
+      var box=el('div',{'data-blocks':'1'}), out=el('div',{class:'stack'}), tokenOptions=el('select',{'aria-label':'API credential'},[el('option',{value:''},'Choose a token')]);
+      var kind=el('select',{'aria-label':'Block type'},opts([['email','Email address'],['domain','Email domain'],['api_token','API credential']],'email'));
+      var value=el('input',{'aria-label':'Email or domain',placeholder:'person@example.com',maxlength:'254'});
+      var reason=el('input',{'aria-label':'Reason',placeholder:'Reason for blocking',maxlength:'500'});
+      var expiry=el('input',{type:'datetime-local','aria-label':'Expiration (optional)'});
+      var target=el('div',{class:'fld'},value);
+      kind.addEventListener('change',function(){target.replaceChild(kind.value==='api_token'?tokenOptions:value,target.firstChild);value.placeholder=kind.value==='domain'?'example.com':'person@example.com';});
+      function load(){
+        return Promise.all([act('blocks-list',{}),act('blocks-token-options',{})]).then(function(rs){
+          clear(out); if(!rs[0].ok||!rs[1].ok) return out.appendChild(el('p',{class:'msg err'},'Could not load the block list.'));
+          clear(tokenOptions);tokenOptions.appendChild(el('option',{value:''},'Choose a token'));
+          rs[1].body.tokens.forEach(function(t){tokenOptions.appendChild(el('option',{value:t.org_slug+':'+t.id},t.org_slug+' · '+t.name+' · …'+t.prefix));});
+          var rows=(rs[0].body.blocks||[]).map(function(x){return Object.assign({},x,{label:x.kind==='domain'?'@'+x.value:x.value});});
+          rows=rows.concat((rs[0].body.tokens||[]).map(function(x){return Object.assign({},x,{label:x.org_slug+' · '+x.token_name+' · …'+x.token_prefix,kind:'api_token'});}));
+          if(!rows.length)return out.appendChild(el('div',{class:'empty'},'No active blocks.'));
+          rows.forEach(function(x){out.appendChild(el('article',{class:'erow'},el('div',{class:'ehead'},el('strong',{},x.label),el('span',{class:'chip'},x.kind==='api_token'?'API credential':x.kind)),el('p',{class:'m'},x.reason+' · '+x.created_by+' · '+when(x.created_at)+(x.expires_at?' · expires '+new Date(x.expires_at).toLocaleString():' · no expiration')),el('button',{type:'button',class:'btn l danger',onclick:function(){act('blocks-remove',{id:x.id}).then(function(r){if(toast(r,'Block removed.'))load();});}},'Remove block')));});
+        });
+      }
+      box.appendChild(el('div',{class:'phead'},el('h2',{},'Blocked requesters & APIs')));
+      box.appendChild(el('p',{class:'m'},'Global platform controls. Block an exact email, an entire email domain, or a workspace API token. Blocks are enforced on REST API ticket creation and public request forms. Existing tickets are not deleted. Add a reason and optionally set an expiration.'));
+      box.appendChild(el('div',{class:'card'},el('div',{class:'grid4'},field('Block type',kind),field('Requester / credential',target),field('Reason',reason),field('Expires (optional)',expiry)),el('button',{type:'button',class:'btn danger',onclick:function(){
+        var b={kind:kind.value,reason:reason.value,expiresAt:expiry.value||null};
+        if(kind.value==='api_token'){var pair=tokenOptions.value.split(':');b.orgSlug=pair[0];b.tokenId=pair[1];}else b.value=value.value;
+        act('blocks-add',b).then(function(r){if(toast(r,'Block created.')){reason.value='';expiry.value='';value.value='';load();}});
+      }},'Create block')));
+      box.appendChild(el('h3',{},'Active blocks'));box.appendChild(out);panels.blocks={el:box,load:load};
+    })();
+
     // ---------- Activity
     (function () {
       var box = el('div', { 'data-activity': '1' }), out = el('div', { class: 'tablewrap' });
