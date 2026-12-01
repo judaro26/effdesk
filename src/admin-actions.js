@@ -1,5 +1,6 @@
 // src/admin-actions.js: EVERYTHING THE PLATFORM OWNER CAN DO from the admin console, behind one door (POST /api/admin/do { action, ... }, platform owners only; see handlers.js). Every change is written to the platform audit log with who did it.
 import { dropEntitlements } from './billing.js';
+import { withOrg } from './db.js';
 import crypto from 'node:crypto';
 import { listErrors, setResolved, deleteError, openCount, recordError } from './errors.js';
 import * as status from './status.js';
@@ -122,6 +123,59 @@ export async function run(action, b, { pool, mailer, env = process.env, actor })
         if (e.code === '23505') return fail('A sandbox with that address already exists.', 409);
         throw e;
       } finally { client.release(); }
+    }
+    // ----- global requester and API credential blocks
+    case 'blocks-list': {
+      const [emails, tokens] = await Promise.all([
+        pool.query("select id,kind,value,reason,created_by,created_at,expires_at from platform_request_blocks where revoked_at is null and (expires_at is null or expires_at > now()) and kind <> 'api_token' order by created_at desc limit 500"),
+        pool.query("select id,value,reason,created_by,created_at,expires_at from platform_request_blocks where revoked_at is null and (expires_at is null or expires_at > now()) and kind='api_token' order by created_at desc limit 500")
+      ]);
+      return { ok:true, blocks:emails.rows, tokens:tokens.rows };
+    }
+    case 'blocks-token-options': {
+      const orgs=(await pool.query('select id,slug from "organization" order by slug')).rows;
+      const groups=await Promise.all(orgs.map(o=>withOrg(pool,o.id,async c=>{
+        const rows=(await c.query('select id,name,prefix from api_tokens where org_id=$1 order by name',[o.id])).rows;
+        return rows.map(t=>({...t,org_slug:o.slug}));
+      })));
+      return {ok:true,tokens:groups.flat().slice(0,1000)};
+    }
+    case 'blocks-add': {
+      const kind=clean(b.kind,20), reason=clean(b.reason,500);
+      if(!reason) return fail('Add a reason for this block.');
+      let value='', orgId=null, tokenId=null;
+      if(kind==='email') { value=clean(b.value,254).toLowerCase(); if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)) return fail('Enter a valid email address.'); }
+      else if(kind==='domain') { value=clean(b.value,253).toLowerCase().replace(/^@/,''); if(!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(value)) return fail('Enter a valid email domain.'); }
+      else if(kind==='api_token') {
+        tokenId=Number(b.tokenId); const slug=clean(b.orgSlug,60).toLowerCase();
+        if(!Number.isSafeInteger(tokenId)||tokenId<1||!slug) return fail('Choose an API credential.');
+        const org=(await pool.query('select id from "organization" where slug=$1',[slug])).rows[0];
+        const t=org && await withOrg(pool,org.id,async c=>(await c.query('select id,name,prefix from api_tokens where org_id=$1 and id=$2',[org.id,tokenId])).rows[0]);
+        if(!t) return fail('That API credential could not be found.',404);
+        orgId=org.id; value=slug+' · '+t.name+' · …'+t.prefix;
+      } else return fail('Choose email, domain, or API credential.');
+      const expires=b.expiresAt?new Date(b.expiresAt):null;
+      if(expires&&(!Number.isFinite(expires.getTime())||expires<=new Date())) return fail('Expiration must be in the future.');
+      const existing=kind==='api_token'
+        ? await pool.query("select id,expires_at from platform_request_blocks where kind='api_token' and org_id=$1 and token_id=$2 and revoked_at is null",[orgId,tokenId])
+        : await pool.query('select id,expires_at from platform_request_blocks where kind=$1 and value=$2 and revoked_at is null',[kind,value]);
+      if(existing.rowCount && (!existing.rows[0].expires_at || new Date(existing.rows[0].expires_at) > new Date())) return fail('That item is already blocked.',409);
+      if(existing.rowCount) {
+        const prior=existing.rows[0];
+        const refreshed=await pool.query('update platform_request_blocks set reason=$2,created_by=$3,created_at=now(),expires_at=$4 where id=$1 returning id',[prior.id,reason,actor,expires]);
+        await audit(pool,actor,'request-block.renew',value,{kind,reason,expiresAt:expires});
+        return {ok:true,id:refreshed.rows[0].id,renewed:true};
+      }
+      const ins=await pool.query('insert into platform_request_blocks(kind,value,org_id,token_id,reason,created_by,expires_at) values($1,$2,$3,$4,$5,$6,$7) returning id',[kind,value,orgId,tokenId,reason,actor,expires]);
+      await audit(pool,actor,'request-block.create',value,{kind,reason,expiresAt:expires});
+      return {ok:true,id:ins.rows[0].id};
+    }
+    case 'blocks-remove': {
+      const id=Number(b.id); if(!Number.isSafeInteger(id)||id<1) return fail('Choose a block to remove.');
+      const r=await pool.query('update platform_request_blocks set revoked_at=now() where id=$1 and revoked_at is null returning id,kind,value',[id]);
+      if(!r.rowCount) return fail('That active block was not found.',404);
+      await audit(pool,actor,'request-block.remove',r.rows[0].value,{kind:r.rows[0].kind});
+      return {ok:true};
     }
     // ----- people
     case 'user-search': {
