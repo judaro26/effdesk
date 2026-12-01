@@ -1471,3 +1471,15 @@ html[data-chat-theme="champagne"] .chat-agent-conversation .msg.out{background:l
 .deskapp .file-sent-at{font-size:10px;line-height:1.35;color:var(--d-muted);overflow-wrap:anywhere}
 .deskapp .chat-landing-timestamp,.deskapp .chat-supervisor-timestamp,.deskapp .chat-workspace-time{font-size:10px;color:var(--d-muted);font-variant-numeric:tabular-nums}
 .deskapp .chat-inbox-time,.deskapp .chat-inbox-waiting-age{font-variant-numeric:tabular-nums}
+
+
+/* workspace ZIP export feedback */
+.workspace-export-status{margin:10px 0 14px;padding:12px 14px;border:1px solid var(--d-line);border-radius:10px;background:var(--d-in);color:var(--d-ink)}
+.workspace-export-status.is-error{border-color:#d66;background:var(--d-panel)}
+.workspace-export-status-head{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px}
+.workspace-export-status-head strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.workspace-export-track{height:8px;margin-top:10px;overflow:hidden;border-radius:99px;background:var(--d-line)}
+.workspace-export-fill{height:100%;border-radius:99px;background:var(--accent);transition:width .16s ease}
+.workspace-export-fill.indeterminate{width:34%;animation:workspace-export-progress 1.35s ease-in-out infinite}
+@keyframes workspace-export-progress{0%{transform:translateX(-110%)}50%{transform:translateX(110%)}100%{transform:translateX(300%)}}
+@media(prefers-reduced-motion:reduce){.workspace-export-fill{transition:none}.workspace-export-fill.indeterminate{animation:none;width:100%;opacity:.55}}
