@@ -22,7 +22,7 @@ export async function authenticate(pool, header) {
   const orgId = m[1].split('.')[1];
   return withOrg(pool, orgId, async c => {
     const r = (await c.query('select id, name, last_used_at < now() - interval \'1 minute\' or last_used_at is null as stale from api_tokens where org_id = $1 and hash = $2', [orgId, sha(m[1])])).rows[0];
-    if (r && (await pool.query("select 1 from platform_request_blocks where kind='api_token' and org_id=$1 and token_id=$2 and revoked_at is null and (expires_at is null or expires_at > now()) limit 1", [orgId, r.id])).rowCount) return null;
+    if (r && (await c.query("select 1 from platform_request_blocks where kind='api_token' and org_id=$1 and token_id=$2 and revoked_at is null and (expires_at is null or expires_at > now()) limit 1", [orgId, r.id])).rowCount) return null;
     if (r && r.stale) await c.query('update api_tokens set last_used_at = now() where org_id = $1 and hash = $2', [orgId, sha(m[1])]);       // one write a minute at most, not one per call
     return r ? { orgId, name: r.name, tokenId: r.id } : null;
   });
