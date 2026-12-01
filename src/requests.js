@@ -3,6 +3,7 @@
 //   Spam: a hidden field only bots fill in, a signed timestamp (the form must have been open for a few seconds, and not for days), and limits per email address and per workspace per hour.
 import crypto from 'crypto';
 import { withOrg } from './db.js';
+import { requesterEmailBlocked } from './blocklist.js';
 import { createTicket, TYPES } from './tickets.js';
 import { cleanValues, defsOf } from './fields.js';
 import { emit } from './webhooks.js';
