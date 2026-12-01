@@ -28,7 +28,7 @@ const call = async (who, body) => { const r = await tickets(new Request('http://
 const A = (who, action, extra = {}) => call(who, { orgId: acme.id, action, ...extra }), B = (who, action, extra = {}) => call(who, { orgId: beta.id, action, ...extra });
 import { runUsage, runUsageAlerts, usageHistory, countApiCall, customerDetail } from '../src/support.js';
 process.env.PLATFORM_ADMIN_EMAILS = 'root@effdesk.test';
-const root = await signUp('root@effdesk.test', 'Root'); await pool.query(`update "user" set "emailVerified" = true where email = 'root@effdesk.test'`);
+const root = await signUp('root@effdesk.test', 'Root'); await pool.query(`update "user" set "emailVerified" = true, "twoFactorEnabled" = true where email = 'root@effdesk.test'`);
 const rs = await auth.api.signInEmail({ body: { email: 'root@effdesk.test', password: PW }, returnHeaders: true }), root2 = { cookie: rs.headers.get('set-cookie').split(/,(?=[^;]+=)/).map(c => c.split(';')[0]).join('; ') };      // a fresh sign in now that the email is verified
 await A(olivia, 'mail-save', { inbox: 'acme', replyMode: 'ticket' });
 const mk = async s => (await A(olivia, 'create', { subject: s, body: 'x', requesterEmail: 'c@x.co' })).body.ticket;
