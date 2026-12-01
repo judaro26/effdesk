@@ -18,5 +18,6 @@ export const INTENTIONAL_EXEMPTIONS = {
   "performance_query_minute": "Sampled SQL performance aggregates are platform observability data, not customer-facing tenant records.",
   "performance_vitals_minute": "Aggregated real-user performance vitals are platform observability data; no user identifiers or page content are stored.",
   "status_components": "Public status-page content supports both the platform page and workspace pages; status APIs explicitly filter by the requested workspace or the platform null scope.",
-  "status_incidents": "Public incident and maintenance timelines support both the platform page and workspace pages; status APIs explicitly filter by the requested workspace or the platform null scope."
+  "status_incidents": "Public incident and maintenance timelines support both the platform page and workspace pages; status APIs explicitly filter by the requested workspace or the platform null scope.",
+  "platform_request_blocks": "Platform-wide requester email/domain and API-token denylist is intentionally cross-tenant control-plane data. Access is restricted to verified platform-owner administration and trusted server-side enforcement; records contain block selectors, reason, expiry, and audit metadata rather than tenant content."
 };
