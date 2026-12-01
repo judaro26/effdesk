@@ -1118,7 +1118,7 @@ export async function statusPublic(req, { pool, env = process.env }) {
 export async function adminDo(req, { pool, auth, mailer, env = process.env }) {
   if (req.method !== 'POST') return json(405, { error: 'Method not allowed.' });
   const s = await session(auth, req); if (!s) return json(401, { error: 'Sign in first.' });
-  if (!s.user.emailVerified || !platformAdmins().includes(String(s.user.email).toLowerCase())) return json(403, { error: 'Only the platform owner can do that.' });
+  const platformAccess = await platformAdminAccess(pool, s.user); if (!platformAccess.ok) return json(platformAccess.status, { error: platformAccess.error, code: platformAccess.code });
   const b = await readJson(req, 60000); if (!b) return json(400, { error: 'That request could not be read.' });
   const action = String(b.action || ''); annotate({ user: s.user.id, action: 'admin:' + action });
   const r = await adminActions.run(action, b, { pool, mailer, env, actor: String(s.user.email).toLowerCase() });
