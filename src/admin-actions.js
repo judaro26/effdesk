@@ -17,7 +17,7 @@ const orgBySlug = async (pool, slug) => (await pool.query('select id, name, slug
 const intOrNull = (v, lo, hi) => { if (v === '' || v == null) return null; const n = Number(v); return Number.isInteger(n) && n >= lo && n <= hi ? n : undefined; };
 const feats = v => [...new Set((Array.isArray(v) ? v : []).map(String).filter(f => ALL_FEATURES.includes(f)))];
 
-export const MUTATING = new Set(['error-resolve', 'error-delete', 'error-test', 'logging-test', 'status-component-save', 'status-component-delete', 'status-incident-create', 'status-incident-update', 'status-incident-edit', 'status-incident-delete', 'settings-save', 'customer-save', 'customer-suspend', 'customer-sandbox-create', 'user-signout', 'user-verify', 'blocks-add', 'blocks-remove']);
+export const MUTATING = new Set(['error-resolve', 'error-delete', 'error-test', 'logging-test', 'status-component-save', 'status-component-delete', 'status-incident-create', 'status-incident-update', 'status-incident-edit', 'status-incident-delete', 'settings-save', 'customer-save', 'customer-suspend', 'customer-sandbox-create', 'user-signout', 'user-verify']);
 
 export async function run(action, b, { pool, mailer, env = process.env, actor }) {
   switch (action) {
