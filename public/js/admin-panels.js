@@ -222,7 +222,7 @@
         });
       }
       box.appendChild(el('div',{class:'phead'},el('h2',{},'Blocked requesters & APIs')));
-      box.appendChild(el('p',{class:'m'},'Global platform controls. Block an exact email, an entire email domain, or a workspace API token. Blocks are enforced on REST API ticket creation and public request forms. Existing tickets are not deleted. Add a reason and optionally set an expiration.'));
+      box.appendChild(el('p',{class:'m'},'Global platform controls. Block an exact email, an entire email domain, or a workspace API token. Blocks are enforced on REST API ticket creation, public request forms, and inbound email ticket intake. Existing tickets are not deleted. Add a reason and optionally set an expiration.'));
       box.appendChild(el('div',{class:'card'},el('div',{class:'grid4'},field('Block type',kind),field('Requester / credential',target),field('Reason',reason),field('Expires (optional)',expiry)),el('button',{type:'button',class:'btn danger',onclick:function(){
         var b={kind:kind.value,reason:reason.value,expiresAt:expiry.value||null};
         if(kind.value==='api_token'){var pair=tokenOptions.value.split(':');b.orgSlug=pair[0];b.tokenId=pair[1];}else b.value=value.value;
