@@ -48,6 +48,7 @@ import { info as logInfo, annotate } from './log.js';
 import { clientIp, sameOrigin, rateLimit } from './guard.js';
 import { PERMS, permFor, customRoleOf, listRoles, saveRole, deleteRole, assignRole, clearAssignment } from './roles.js';
 import { listAudit, auditCsv, exportInfo, exportData, ticketsCsv } from './audit.js';
+import { collectWorkspaceExport } from './workspace-export.js';
 import { getRouting, saveRouting, setAvailable, myAvailability, getChatAvailability, setChatAccess, setChatAvailable, claimChat, heartbeatChat, getChatTeam, transferChat, listSupervisedChats, monitorChat, copilotChat, takeoverChat } from './routing.js';
 import { heartbeat, leave as leavePresence, newSince, recentDuplicate } from './presence.js';
 import { listForms, saveForm, deleteForm, publicForms, submit as submitRequest, newToken as requestToken } from './requests.js';
@@ -802,6 +803,27 @@ export async function attachmentDownload(req, { pool, auth, store }) {
   return new Response(f.bytes, { status: 200, headers: { 'Content-Type': inline ? type : 'application/octet-stream', 'Content-Disposition': inline ? 'inline' : `attachment; filename="${cleanName(f.filename).replace(/"/g, '')}"; filename*=UTF-8''${encodeURIComponent(cleanName(f.filename))}`, 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Cache-Control': 'private, no-store', 'Content-Length': String(f.bytes.length) } });
 }
 
+// A complete workspace archive is generated as binary ZIP, never embedded in a JSON/base64 response.
+export async function workspaceExport(req, { pool, auth, store }) {
+  if (req.method !== 'GET') return json(405, { error: 'Method not allowed.' });
+  const s = await session(auth, req); if (!s) return json(401, { error: 'Sign in first.' });
+  const u = new URL(req.url), orgId = String(u.searchParams.get('org') || ''), role = orgId && await roleIn(pool, s.user.id, orgId);
+  if (!role) return json(403, { error: 'You are not part of that organization.' });
+  if (role !== 'owner' && role !== 'admin') return json(403, { error: 'Only an owner or admin can export a workspace.' });
+  const ent = await getEntitlements(pool, orgId);
+  if (!planHas(ent, 'data_export')) return json(402, { error: 'Workspace data export is not included in this plan.', upgrade: true });
+  const result = await collectWorkspaceExport(pool, store, orgId);
+  if (!result.ok) return json(result.status || 400, { error: result.error });
+  await audit(pool, orgId, s.user.id, 'data-exported', 'complete workspace ZIP', { format: 'zip' });
+  const filename = result.filename.replace(/[\"\\\\\\r\\n]/g, '_');
+  return new Response(result.zip, { status: 200, headers: {
+    'Content-Type': 'application/zip',
+    'Content-Disposition': 'attachment; filename=\"' + filename + '\"',
+    'Content-Length': String(result.zip.length),
+    'Cache-Control': 'private, no-store',
+    'X-Content-Type-Options': 'nosniff'
+  } });
+}
 // a ticket's thread or one message, to print (PDF) or as an .eml file: GET /api/ticket-export?org=…&number=…&format=print|eml[&message=…][&notes=1]
 export async function ticketExport(req, { pool, auth }) {
   if (req.method !== 'GET') return json(405, { error: 'Method not allowed.' });
