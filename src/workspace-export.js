@@ -9,6 +9,16 @@ const SECRET_COLUMN = /(secret|token|password|private.?key|credential|cipher|enc
 const stripSecrets = value => Array.isArray(value) ? value.map(stripSecrets) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).filter(([key]) => !SECRET_COLUMN.test(key)).map(([key, item]) => [key, stripSecrets(item)])) : value;
 const json = value => Buffer.from(JSON.stringify(stripSecrets(value), (_, v) => typeof v === 'bigint' ? v.toString() : v, 2) + '\n', 'utf8');
 const ident = value => '"' + String(value).replace(/"/g, '""') + '"';
+const columnList = value => {
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) return parsed;
+    } catch {}
+  }
+  throw new Error('Workspace export received an invalid database column catalog.');
+};
 
 export async function collectWorkspaceExport(pool, store, orgId) {
   return withOrg(pool, orgId, async c => {
@@ -31,7 +41,7 @@ export async function collectWorkspaceExport(pool, store, orgId) {
     entries.push({ name: 'workspace/members.json', data: json(members) });
 
     const catalog = (await c.query(`select t.table_name,
-        array_agg(col.column_name order by col.ordinal_position) as columns
+        json_agg(col.column_name order by col.ordinal_position) as columns
       from information_schema.tables t
       join information_schema.columns col on col.table_schema=t.table_schema and col.table_name=t.table_name
       where t.table_schema='public' and t.table_type='BASE TABLE'
@@ -41,11 +51,12 @@ export async function collectWorkspaceExport(pool, store, orgId) {
 
     for (const table of catalog) {
       if (OMIT_TABLES.test(table.table_name)) continue;
-      const columns = (table.columns || []).filter(name => !SECRET_COLUMN.test(name));
+      const allColumns = columnList(table.columns);
+      const columns = allColumns.filter(name => !SECRET_COLUMN.test(name));
       if (!columns.includes('org_id')) continue;
       const rows = (await c.query(`select ${columns.map(ident).join(',')} from ${ident(table.table_name)} where org_id=$1`, [orgId])).rows;
       entries.push({ name: `data/${table.table_name}.json`, data: json(rows) });
-      manifest.included.tenantTables.push({ name: table.table_name, rows: rows.length, omittedColumns: (table.columns || []).filter(name => SECRET_COLUMN.test(name)) });
+      manifest.included.tenantTables.push({ name: table.table_name, rows: rows.length, omittedColumns: allColumns.filter(name => SECRET_COLUMN.test(name)) });
     }
 
     const files = (await c.query('select id,filename,content_type,size from attachments where org_id=$1 order by created_at,id', [orgId])).rows;
