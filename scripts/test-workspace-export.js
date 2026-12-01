@@ -44,7 +44,7 @@ assert.match(result.filename, /acme-workspace-export\.zip$/);
 const entries = unzipEntries(result.zip);
 assert.ok(entries.has('data/tickets.json'));
 assert.ok(entries.has('data/chat_messages.json'));
-assert.ok(entries.has('files/attachments/file-1/unsafe.txt'));
+assert.ok(entries.has('files/attachments/file-1/_unsafe.txt'));
 assert.ok(entries.has('files/help-center-images/image-1'));
 assert.equal(entries.has('data/integration_connections.json'), false);
 assert.equal(entries.get('data/tickets.json').toString().includes('access_token'), false);
