@@ -68,6 +68,12 @@ jobs:
       - name: Test SSO verification and authentication protections
         run: node scripts/test-sso.js
 
+      - name: Test ZIP archive generation and path safety
+        run: node scripts/test-zip.js
+
+      - name: Test complete workspace export coverage and credential filtering
+        run: node scripts/test-workspace-export.js
+
       - name: Test signup and bounded JSON request bodies
         run: node scripts/test-onboarding.js
 
