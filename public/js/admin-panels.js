@@ -216,7 +216,7 @@
           clear(tokenOptions);tokenOptions.appendChild(el('option',{value:''},'Choose a token'));
           rs[1].body.tokens.forEach(function(t){tokenOptions.appendChild(el('option',{value:t.org_slug+':'+t.id},t.org_slug+' · '+t.name+' · …'+t.prefix));});
           var rows=(rs[0].body.blocks||[]).map(function(x){return Object.assign({},x,{label:x.kind==='domain'?'@'+x.value:x.value});});
-          rows=rows.concat((rs[0].body.tokens||[]).map(function(x){return Object.assign({},x,{label:x.org_slug+' · '+x.token_name+' · …'+x.token_prefix,kind:'api_token'});}));
+          rows=rows.concat((rs[0].body.tokens||[]).map(function(x){return Object.assign({},x,{label:x.value,kind:'api_token'});}));
           if(!rows.length)return out.appendChild(el('div',{class:'empty'},'No active blocks.'));
           rows.forEach(function(x){out.appendChild(el('article',{class:'erow'},el('div',{class:'ehead'},el('strong',{},x.label),el('span',{class:'chip'},x.kind==='api_token'?'API credential':x.kind)),el('p',{class:'m'},x.reason+' · '+x.created_by+' · '+when(x.created_at)+(x.expires_at?' · expires '+new Date(x.expires_at).toLocaleString():' · no expiration')),el('button',{type:'button',class:'btn l danger',onclick:function(){act('blocks-remove',{id:x.id}).then(function(r){if(toast(r,'Block removed.'))load();});}},'Remove block')));});
         });
