@@ -195,7 +195,7 @@
       if (filter.following === 'me') return { key: 'following', title: 'Following', description: 'Tickets you follow in this workspace.' };
       if (filter.sla === 'risk') return { key: 'sla-risk', title: 'SLA at risk', description: 'Tickets approaching an SLA deadline.' };
       if (filter.sla === 'breached') return { key: 'sla-breached', title: 'SLA breached', description: 'Tickets that have missed an SLA target.' };
-      if (filter.queue) { var q = queues.filter(function (x) { return String(x.id) === String(filter.queue); })[0]; return { key: 'queue-' + filter.queue, title: filter.queue === 'none' ? 'No queue' : (q ? q.name : 'Queue'), description: 'Tickets in this queue.' }; }
+      if (filter.queue) { var q = queues.filter(function (x) { return String(x.id) === String(filter.queue); })[0]; return { key: 'queue-' + filter.queue, title: filter.queue === 'none' ? 'Unassigned' : (q ? q.name : 'Queue'), description: filter.queue === 'none' ? 'Tickets that have not been assigned to a queue.' : 'Tickets in this queue.' }; }
       if (filter.status && statusLabels[filter.status]) return { key: filter.status, title: statusLabels[filter.status], description: filter.status === 'active' ? 'Tickets that are currently being worked on.' : 'Tickets with ' + statusLabels[filter.status].toLowerCase() + ' status.' };
       if (filter.assignee === 'me') return { key: 'assigned', title: 'Assigned to me', description: 'Tickets assigned to you.' };
       var saved = views.filter(function (v) { try { return JSON.stringify(v.filter || {}) === JSON.stringify(filter); } catch (e) { return false; } })[0];
@@ -1522,7 +1522,7 @@
       side.appendChild(el('h3', {}, 'Queues'));
       if (!has('queues')) side.appendChild(lock('queues'));
       else if (!queues.length) side.appendChild(el('p', { class: 'm' }, isAdmin ? 'No queues yet. Add some under Manage.' : 'No queues yet.'));
-      else { side.appendChild(flt('No queue', filter.queue === 'none', function () { filter = { status: filter.status || '', assignee: '', q: '', queue: filter.queue === 'none' ? '' : 'none', columnFilters: Object.assign({}, filter.columnFilters || {}) }; refresh(); }, null, ['data-queue', 'none'])); queues.forEach(function (q) { side.appendChild(el('div', { class: 'vrow' }, flt(q.name, String(filter.queue) === String(q.id), function () { filter = { status: filter.status || '', assignee: '', q: '', queue: String(filter.queue) === String(q.id) ? '' : String(q.id), columnFilters: Object.assign({}, filter.columnFilters || {}) }; refresh(); }, q.active, ['data-queue', String(q.id)]), favoriteButton('queues', q.id, q.name))); }); }
+      else { side.appendChild(flt('Unassigned', filter.queue === 'none', function () { filter = { status: filter.status || '', assignee: '', q: '', queue: filter.queue === 'none' ? '' : 'none', columnFilters: Object.assign({}, filter.columnFilters || {}) }; refresh(); }, null, ['data-queue', 'none'])); queues.forEach(function (q) { side.appendChild(el('div', { class: 'vrow' }, flt(q.name, String(filter.queue) === String(q.id), function () { filter = { status: filter.status || '', assignee: '', q: '', queue: String(filter.queue) === String(q.id) ? '' : String(q.id), columnFilters: Object.assign({}, filter.columnFilters || {}) }; refresh(); }, q.active, ['data-queue', String(q.id)]), favoriteButton('queues', q.id, q.name))); }); }
       side.appendChild(el('h3', {}, 'Saved views'));
       if (!has('saved_views')) side.appendChild(lock('saved_views'));
       else {
