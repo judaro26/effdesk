@@ -21,9 +21,9 @@ const dosDateTime = date => {
   return { date: ((year - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate(), time: (d.getHours() << 11) | (d.getMinutes() << 5) | Math.floor(d.getSeconds() / 2) };
 };
 const safePath = value => {
-  const path = String(value || '').replace(/\\\\/g, '/').replace(/^\\/+/, '');
-  if (!path || path.split('/').some(part => !part || part === '.' || part === '..') || /[\\u0000-\\u001f]/.test(path)) throw new Error('Invalid ZIP entry path.');
-  return path;
+  const path = String(value || '').replace(/\\/g, '/').replace(/^\/+/, '');
+  if (!path || path.split('/').some(part => !part || part === '.' || part === '..') || /[\u0000-\u001f]/.test(path)) throw new Error('Invalid ZIP entry path.');
+};
 };
 
 // entries: [{ name, data }]. Data may be a string, Buffer, or Uint8Array.
