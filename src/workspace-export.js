@@ -21,7 +21,7 @@ export async function collectWorkspaceExport(pool, store, orgId) {
       exportedAt: new Date().toISOString(),
       workspace: { id: org.id, name: org.name, slug: org.slug },
       included: { tenantTables: [], attachments: 0, helpImages: 0 },
-      omitted: { credentialStores: [...OMIT_TABLES], credentialLikeColumns: 'Columns whose names indicate secrets, tokens, passwords, private keys, credentials, or encryption material are omitted.' }
+      omitted: { credentialStores: 'Tables with names indicating integration credentials, OAuth, SCIM, API tokens, SSO, webhooks, secrets, credentials, or export jobs are excluded.', credentialLikeColumns: 'Columns and nested JSON keys whose names indicate secrets, tokens, passwords, private keys, credentials, or encryption material are omitted.' }
     };
 
     const members = (await c.query(`select m.id,m.role,m."createdAt" as joined_at,u.id as user_id,u.name,u.email
