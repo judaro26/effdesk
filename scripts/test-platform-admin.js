@@ -29,6 +29,20 @@ await grantLicense(pool, { orgId: acme.id, actorEmail: 'owner@effdesk.test', not
 
 const boss = await signUp('boss@effdesk.test', 'Boss');
 await pool.query('update "user" set "emailVerified" = true where email = $1', ['boss@effdesk.test']);
+const totpCode = secret => {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = '', bytes = [];
+  for (const ch of secret.toUpperCase().replace(/=+$/, '')) bits += alphabet.indexOf(ch).toString(2).padStart(5, '0');
+  for (let i = 0; i + 8 <= bits.length; i += 8) bytes.push(parseInt(bits.slice(i, i + 8), 2));
+  const counter = Buffer.alloc(8); counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+  const digest = crypto.createHmac('sha1', Buffer.from(bytes)).update(counter).digest(), offset = digest[digest.length - 1] & 15;
+  const n = ((digest[offset] & 127) << 24) | ((digest[offset + 1] & 255) << 16) | ((digest[offset + 2] & 255) << 8) | (digest[offset + 3] & 255);
+  return String(n % 1000000).padStart(6, '0');
+};
+const enrolled = await auth.api.enableTwoFactor({ body: { password: PW, method: 'totp' }, headers: boss.headers, returnHeaders: true });
+const secret = new URL(enrolled.response.totpURI).searchParams.get('secret');
+const verifiedMfa = await auth.api.verifyTOTP({ body: { code: totpCode(secret), trustDevice: false }, headers: boss.headers, returnHeaders: true });
+boss.cookie = verifiedMfa.headers.getSetCookie().map(c => c.split(';')[0]).join('; ');
+boss.headers = new Headers({ cookie: boss.cookie });
 const boss2 = { ...boss, user: { ...boss.user } };
 const D = async (who, action, extra = {}) => { const r = await adminDo(new Request('http://x/api/admin/do', { method: 'POST', headers: { 'content-type': 'application/json', cookie: who.cookie }, body: JSON.stringify({ action, ...extra }) }), { pool, auth, mailer, env: ENV }); return { status: r.status, body: await r.json() }; };
 check('only the platform owner can use the console', (await D(olivia, 'system')).status === 403);
