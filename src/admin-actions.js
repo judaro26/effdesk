@@ -126,10 +126,10 @@ export async function run(action, b, { pool, mailer, env = process.env, actor })
     // ----- global requester and API credential blocks
     case 'blocks-list': {
       const [emails, tokens] = await Promise.all([
-        pool.query("select id,kind,value,reason,created_by,created_at,expires_at from platform_request_blocks where revoked_at is null and kind <> 'api_token' order by created_at desc limit 500"),
+        pool.query("select id,kind,value,reason,created_by,created_at,expires_at from platform_request_blocks where revoked_at is null and (expires_at is null or expires_at > now()) and kind <> 'api_token' order by created_at desc limit 500"),
         pool.query(`select b.id,b.reason,b.created_by,b.created_at,b.expires_at,o.slug as org_slug,t.name as token_name,t.prefix as token_prefix
           from platform_request_blocks b join "organization" o on o.id=b.org_id left join api_tokens t on t.org_id=b.org_id and t.id=b.token_id
-          where b.revoked_at is null and b.kind='api_token' order by b.created_at desc limit 500`)
+          where b.revoked_at is null and (b.expires_at is null or b.expires_at > now()) and b.kind='api_token' order by b.created_at desc limit 500`)
       ]);
       return { ok:true, blocks:emails.rows, tokens:tokens.rows };
     }
@@ -152,9 +152,14 @@ export async function run(action, b, { pool, mailer, env = process.env, actor })
       const expires=b.expiresAt?new Date(b.expiresAt):null;
       if(expires&&(!Number.isFinite(expires.getTime())||expires<=new Date())) return fail('Expiration must be in the future.');
       const existing=kind==='api_token'
-        ? await pool.query("select id from platform_request_blocks where kind='api_token' and org_id=$1 and token_id=$2 and revoked_at is null",[orgId,tokenId])
-        : await pool.query('select id from platform_request_blocks where kind=$1 and value=$2 and revoked_at is null',[kind,value]);
-      if(existing.rowCount) return fail('That item is already blocked.',409);
+        ? await pool.query("select id from platform_request_blocks where kind='api_token' and org_id=$1 and token_id=$2 and revoked_at is null and (expires_at is null or expires_at > now())",[orgId,tokenId])
+        : await pool.query('select id from platform_request_blocks where kind=$1 and value=$2 and revoked_at is null and (expires_at is null or expires_at > now())',[kind,value]);
+      if(existing.rowCount) {
+        const prior=existing.rows[0];
+        const refreshed=await pool.query('update platform_request_blocks set reason=$2,created_by=$3,created_at=now(),expires_at=$4 where id=$1 returning id',[prior.id,reason,actor,expires]);
+        await audit(pool,actor,'request-block.renew',value,{kind,reason,expiresAt:expires});
+        return {ok:true,id:refreshed.rows[0].id,renewed:true};
+      }
       const ins=await pool.query('insert into platform_request_blocks(kind,value,org_id,token_id,reason,created_by,expires_at) values($1,$2,$3,$4,$5,$6,$7) returning id',[kind,value,orgId,tokenId,reason,actor,expires]);
       await audit(pool,actor,'request-block.create',value,{kind,reason,expiresAt:expires});
       return {ok:true,id:ins.rows[0].id};
