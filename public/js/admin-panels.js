@@ -181,7 +181,7 @@
       box.appendChild(el('div', { class: 'phead' }, el('h2', {}, 'Settings'))); box.appendChild(body); panels.settings = { el: box, load: load };
     })();
 
-    // ---------- People
+    // ---------- People and session security
     (function () {
       var box = el('div', { 'data-users': '1' }), out = el('div', { class: 'stack' }), q = el('input', { 'aria-label': 'Search people', placeholder: 'Name or email', minlength: '2' });
       function go() {
@@ -189,15 +189,35 @@
           clear(out); if (!r.ok) return out.appendChild(el('p', { class: 'msg err' }, r.body.error || 'Search failed.'));
           if (!r.body.users.length) return out.appendChild(el('div', { class: 'empty' }, 'No one matches that.'));
           r.body.users.forEach(function (u) {
-            out.appendChild(el('article', { class: 'erow', 'data-user': u.id }, el('div', { class: 'ehead' }, el('strong', {}, u.name || u.email), el('span', { class: 'm' }, u.email), el('span', { class: 'chip ' + (u.verified ? '' : 'bad') }, u.verified ? 'Verified' : 'Not verified')),
+            var sessions = el('div', { class: 'stack', 'data-user-sessions': u.id });
+            (u.active_sessions || []).forEach(function (ss) {
+              var reason = el('input', { 'aria-label': 'Reason for revoking session', placeholder: 'Reason required to revoke this session', maxlength: '300' });
+              var agent = String(ss.user_agent || 'Unknown browser').replace(/[<>]/g, '');
+              var meta = [ss.ip_address || 'IP unavailable', agent, 'last active ' + when(ss.last_active), 'expires ' + new Date(ss.expires_at).toLocaleString()].join(' · ');
+              sessions.appendChild(el('article', { class: 'erow', 'data-session': ss.id },
+                el('div', { class: 'ehead' }, el('strong', {}, 'Active session'), el('span', { class: 'chip' }, 'Session')),
+                el('p', { class: 'm' }, meta),
+                el('div', { class: 'bar' }, reason, ' ', el('button', { type: 'button', class: 'btn l danger', 'data-revoke-session': ss.id, onclick: function () {
+                  if (!reason.value.trim()) { reason.focus(); return; }
+                  if (root.confirm && !root.confirm('Revoke this session? The device will need to sign in again.')) return;
+                  act('user-session-revoke', { userId: u.id, sessionId: ss.id, reason: reason.value.trim() }).then(function (x) { if (toast(x, 'Session revoked.')) go(); });
+                } }, 'Revoke session'))));
+            });
+            out.appendChild(el('article', { class: 'erow', 'data-user': u.id },
+              el('div', { class: 'ehead' }, el('strong', {}, u.name || u.email), el('span', { class: 'm' }, u.email), el('span', { class: 'chip ' + (u.verified ? '' : 'bad') }, u.verified ? 'Verified' : 'Not verified'), el('span', { class: 'chip ' + (u.two_factor_enabled ? '' : 'bad') }, u.two_factor_enabled ? 'MFA enabled' : 'MFA off')),
               el('div', { class: 'm' }, 'Joined ' + new Date(u.created_at).toLocaleDateString() + ' · last active ' + when(u.last_active) + ' · ' + u.sessions + ' active session' + (u.sessions === 1 ? '' : 's')),
               el('div', { class: 'm' }, u.orgs.length ? u.orgs.map(function (o) { return o.name + ' (' + o.role + ')'; }).join(', ') : 'No workspaces'),
-              el('div', { class: 'row' }, el('button', { type: 'button', class: 'btn l', 'data-signout': u.id, onclick: function () { act('user-signout', { userId: u.id }).then(function (x) { if (toast(x, 'Signed out of ' + x.body.signedOut + ' session' + (x.body.signedOut === 1 ? '' : 's') + '.')) go(); }); } }, 'Sign out everywhere'), u.verified ? null : el('button', { type: 'button', class: 'btn l', onclick: function () { act('user-verify', { userId: u.id }).then(function (x) { if (toast(x, 'Marked as verified.')) go(); }); } }, 'Mark email verified'))));
+              el('div', { class: 'row' }, el('button', { type: 'button', class: 'btn l', 'data-signout': u.id, onclick: function () {
+                if (root.confirm && !root.confirm('Sign this person out of every active session?')) return;
+                act('user-signout', { userId: u.id }).then(function (x) { if (toast(x, 'Signed out of ' + x.body.signedOut + ' session' + (x.body.signedOut === 1 ? '' : 's') + '.')) go(); });
+              } }, 'Sign out everywhere'), u.verified ? null : el('button', { type: 'button', class: 'btn l', onclick: function () { act('user-verify', { userId: u.id }).then(function (x) { if (toast(x, 'Marked as verified.')) go(); }); } }, 'Mark email verified')),
+              el('h4', {}, 'Active sessions'), sessions.childNodes.length ? sessions : el('p', { class: 'm' }, 'No active sessions.')));
           });
         });
       }
       q.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
-      box.appendChild(el('div', { class: 'phead' }, el('h2', {}, 'People'))); box.appendChild(el('p', { class: 'm' }, 'Find someone who cannot get in: see their workspaces, sign them out everywhere, or mark their email verified when the mail never arrived.'));
+      box.appendChild(el('div', { class: 'phead' }, el('h2', {}, 'People & session security')));
+      box.appendChild(el('p', { class: 'm' }, 'Review account verification, MFA enrollment, workspace membership and active sign-in sessions. Revoke one device session with a recorded reason, or sign the person out everywhere.'));
       box.appendChild(el('div', { class: 'bar' }, q, ' ', el('button', { type: 'button', class: 'btn', 'data-user-search': '1', onclick: go }, 'Search'))); box.appendChild(out); panels.users = { el: box, load: function () { return Promise.resolve(); } };
     })();
 
@@ -231,17 +251,39 @@
       box.appendChild(el('h3',{},'Active blocks'));box.appendChild(out);panels.blocks={el:box,load:load};
     })();
 
-    // ---------- Activity
+    // ---------- Activity and audit review
     (function () {
-      var box = el('div', { 'data-activity': '1' }), out = el('div', { class: 'tablewrap' });
+      var box = el('div', { 'data-activity': '1' }), out = el('div', { class: 'tablewrap' }), rows = [];
+      var query = el('input', { type: 'search', 'aria-label': 'Filter audit activity', placeholder: 'Filter actor, action or target…' });
+      var actionFilter = el('select', { 'aria-label': 'Filter by action' }, el('option', { value: '' }, 'All actions'));
+      function draw() {
+        clear(out);
+        var term = query.value.trim().toLowerCase(), action = actionFilter.value;
+        var visible = rows.filter(function (e) {
+          var hay = [e.actor, e.action, e.target, typeof e.detail === 'string' ? e.detail : JSON.stringify(e.detail || {})].join(' ').toLowerCase();
+          return (!action || e.action === action) && (!term || hay.indexOf(term) >= 0);
+        });
+        if (!visible.length) return out.appendChild(el('div', { class: 'empty' }, rows.length ? 'No activity matches these filters.' : 'Nothing yet. Platform-owner changes are recorded here.'));
+        out.appendChild(el('table', { class: 'adtable' }, el('thead', {}, el('tr', {}, ['When', 'Who', 'Action', 'Target', 'Recorded details'].map(function (h) { return el('th', { scope: 'col' }, h); }))), el('tbody', {}, visible.map(function (e) {
+          var detail = e.detail ? (typeof e.detail === 'string' ? e.detail : JSON.stringify(e.detail)) : '';
+          return el('tr', {}, el('td', {}, new Date(e.at).toLocaleString()), el('td', {}, e.actor || ''), el('td', {}, e.action || ''), el('td', {}, e.target || ''), el('td', {}, detail));
+        }))));
+      }
       function load() {
-        return act('audit-list', { limit: 150 }).then(function (r) {
+        return act('audit-list', { limit: 500 }).then(function (r) {
           clear(out); if (!r.ok) return out.appendChild(el('p', { class: 'msg err' }, r.body.error || 'Could not load.'));
-          if (!r.body.entries.length) return out.appendChild(el('div', { class: 'empty' }, 'Nothing yet. Every change made in this console is recorded here.'));
-          out.appendChild(el('table', { class: 'adtable' }, el('thead', {}, el('tr', {}, ['When', 'Who', 'What', 'On'].map(function (h) { return el('th', { scope: 'col' }, h); }))), el('tbody', {}, r.body.entries.map(function (e) { return el('tr', {}, el('td', {}, new Date(e.at).toLocaleString()), el('td', {}, e.actor), el('td', {}, e.action), el('td', {}, e.target || '')); }))));
+          rows = r.body.entries || [];
+          var known = {}; rows.forEach(function (e) { if (e.action) known[e.action] = true; });
+          clear(actionFilter); actionFilter.appendChild(el('option', { value: '' }, 'All actions'));
+          Object.keys(known).sort().forEach(function (a) { actionFilter.appendChild(el('option', { value: a }, a)); });
+          draw();
         });
       }
-      box.appendChild(el('div', { class: 'phead' }, el('h2', {}, 'Activity'))); box.appendChild(el('p', { class: 'm' }, 'What owners changed in this console.')); box.appendChild(out); panels.activity = { el: box, load: load };
+      query.addEventListener('input', draw); actionFilter.addEventListener('change', draw);
+      box.appendChild(el('div', { class: 'phead' }, el('h2', {}, 'Activity & audit trail')));
+      box.appendChild(el('p', { class: 'm' }, 'A searchable record of privileged platform changes, including the administrator, time, target and recorded action details. Use this to review administrative activity and investigate unexpected changes.'));
+      box.appendChild(el('div', { class: 'bar' }, query, ' ', actionFilter, ' ', el('button', { type: 'button', class: 'btn l', onclick: load }, 'Refresh')));
+      box.appendChild(out); panels.activity = { el: box, load: load };
     })();
 
     // ---------- Overview health strip

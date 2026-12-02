@@ -29,6 +29,20 @@ await grantLicense(pool, { orgId: acme.id, actorEmail: 'owner@effdesk.test', not
 
 const boss = await signUp('boss@effdesk.test', 'Boss');
 await pool.query('update "user" set "emailVerified" = true where email = $1', ['boss@effdesk.test']);
+const totpCode = secret => {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = '', bytes = [];
+  for (const ch of secret.toUpperCase().replace(/=+$/, '')) bits += alphabet.indexOf(ch).toString(2).padStart(5, '0');
+  for (let i = 0; i + 8 <= bits.length; i += 8) bytes.push(parseInt(bits.slice(i, i + 8), 2));
+  const counter = Buffer.alloc(8); counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+  const digest = crypto.createHmac('sha1', Buffer.from(bytes)).update(counter).digest(), offset = digest[digest.length - 1] & 15;
+  const n = ((digest[offset] & 127) << 24) | ((digest[offset + 1] & 255) << 16) | ((digest[offset + 2] & 255) << 8) | (digest[offset + 3] & 255);
+  return String(n % 1000000).padStart(6, '0');
+};
+const enrolled = await auth.api.enableTwoFactor({ body: { password: PW, method: 'totp' }, headers: boss.headers, returnHeaders: true });
+const secret = new URL(enrolled.response.totpURI).searchParams.get('secret');
+const verifiedMfa = await auth.api.verifyTOTP({ body: { code: totpCode(secret), trustDevice: false }, headers: boss.headers, returnHeaders: true });
+boss.cookie = verifiedMfa.headers.getSetCookie().map(c => c.split(';')[0]).join('; ');
+boss.headers = new Headers({ cookie: boss.cookie });
 const boss2 = { ...boss, user: { ...boss.user } };
 const D = async (who, action, extra = {}) => { const r = await adminDo(new Request('http://x/api/admin/do', { method: 'POST', headers: { 'content-type': 'application/json', cookie: who.cookie }, body: JSON.stringify({ action, ...extra }) }), { pool, auth, mailer, env: ENV }); return { status: r.status, body: await r.json() }; };
 check('only the platform owner can use the console', (await D(olivia, 'system')).status === 403);
@@ -174,7 +188,12 @@ await D(boss, 'settings-save', { signups: { open: true } });
 // ---- people
 check('searching people needs two characters', (await D(boss, 'user-search', { q: 'o' })).status === 400);
 const us = await D(boss, 'user-search', { q: 'OLIVIA' }); const ou = us.body.users[0];
-check('a person is found with their workspaces and sessions', ou.email === 'olivia@acme.test' && ou.orgs[0].slug === 'acme' && ou.orgs[0].role === 'owner' && ou.sessions >= 1);
+check('a person is found with their workspaces, MFA state and active sessions', ou.email === 'olivia@acme.test' && ou.orgs[0].slug === 'acme' && ou.orgs[0].role === 'owner' && ou.sessions >= 1 && Array.isArray(ou.active_sessions) && ou.active_sessions.length >= 1 && ou.two_factor_enabled === false);
+const annRecord = (await D(boss, 'user-search', { q: 'ann@' })).body.users[0], annSession = annRecord.active_sessions[0];
+check('a session cannot be revoked without a reason', (await D(boss, 'user-session-revoke', { userId: annRecord.id, sessionId: annSession.id })).status === 400);
+check('a session cannot be revoked with a different user id', (await D(boss, 'user-session-revoke', { userId: ou.id, sessionId: annSession.id, reason: 'Test boundary' })).status === 404);
+const revoked = await D(boss, 'user-session-revoke', { userId: annRecord.id, sessionId: annSession.id, reason: 'User reported a lost device' });
+check('the platform owner can revoke one active session with an audited reason', revoked.status === 200 && revoked.body.revoked === true && (await D(boss, 'user-search', { q: 'ann@' })).body.users[0].active_sessions.length === 0);
 const so = await D(boss, 'user-signout', { userId: ou.id }); check('signing someone out ends their sessions', so.body.signedOut >= 1 && (await A(olivia, 'list')).status === 401);
 await pool.query('update "user" set "emailVerified" = false where email = $1', ['ann@acme.test']); const ann2 = (await D(boss, 'user-search', { q: 'ann@' })).body.users[0]; await D(boss, 'user-verify', { userId: ann2.id });
 check('an address can be marked verified', (await pool.query('select "emailVerified" v from "user" where email = $1', ['ann@acme.test'])).rows[0].v === true);
@@ -182,5 +201,7 @@ check('an address can be marked verified', (await pool.query('select "emailVerif
 // ---- audit
 const au = (await D(boss, 'audit-list')).body.entries;
 check('what the owner did is in the audit log with who and to what', au.some(e => e.action === 'customer.suspend' && e.target === 'acme' && e.actor === 'boss@effdesk.test') && au.some(e => e.action === 'status-incident-create') && au.some(e => e.action === 'user.signout'));
+const sessionAudit = au.find(e => e.action === 'user.session.revoke');
+check('session revocation audit records the reason and target without exposing a session token', !!sessionAudit && sessionAudit.target === annRecord.id && JSON.stringify(sessionAudit.detail).includes('User reported a lost device') && !Object.prototype.hasOwnProperty.call(annSession, 'token'));
 check('the audit log never has the suspension note text of other fields it should not', !JSON.stringify(au).includes('Friendly customer'));
 done();
