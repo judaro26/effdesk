@@ -2,6 +2,7 @@
 // Annual prices are about a third of Zendesk's list (Support Team $19, Suite Team $55, Suite Professional $115); monthly billing costs a quarter more.
 export const SEAT_ROLES = ['owner', 'admin', 'member'];          // every member of an organization is an agent and uses a seat; light agents come later
 export const FREE_SEATS = 2;
+export const FREE_MONTHLY_TICKETS = 300;
 export const INTERVALS = ['month', 'year'];
 
 const BASE = ['tickets', 'email_channel', 'macros', 'help_center_basic', 'csat_basic'];
@@ -24,8 +25,8 @@ export const PAID_PLANS = ['team', 'suite', 'pro'];
 export function entitlements(sub) {
   if (sub && sub.license === 'lifetime_unlimited') return { plan: 'pro', license: 'lifetime_unlimited', seats: Infinity, features: new Set(ALL_FEATURES), paid: false };
   const good = sub && ['active', 'trialing', 'past_due'].includes(sub.status) && PAID_PLANS.includes(sub.plan) && Number(sub.seats_paid) > 0;
-  if (!good) return { plan: 'free', license: null, seats: FREE_SEATS, features: new Set(PLANS.free.features), paid: false };
-  return { plan: sub.plan, license: null, seats: Number(sub.seats_paid), features: new Set(PLANS[sub.plan].features), paid: true, interval: sub.interval || null };
+  if (!good) return { plan: 'free', license: null, seats: FREE_SEATS, ticketLimit: FREE_MONTHLY_TICKETS, features: new Set(PLANS.free.features), paid: false };
+  return { plan: sub.plan, license: null, seats: Number(sub.seats_paid), ticketLimit: Infinity, features: new Set(PLANS[sub.plan].features), paid: true, interval: sub.interval || null };
 }
 // the platform owner's per-customer settings (admin console > customer): limits above the plan's, single features on or off, a suspension
 export function applyOverrides(ent, ov) {
