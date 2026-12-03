@@ -13,6 +13,7 @@ const val = () => page.evaluate(() => document.getElementById('t').value);
 if (process.env.DBG) page.on('console', m => console.log(m.text()));
 const area = page.locator('[data-editor]'), clear = async () => { await page.evaluate(() => document.querySelector('.ed')._set('')); await area.click(); };
 check('the editor has a toolbar with the full set of buttons', await page.locator('.ed-btn').count() >= 15 && await page.locator('select[data-cmd=h]').count() === 1);
+check('the rich message editor enables browser spell-checking', await area.getAttribute('spellcheck') === 'true');
 await area.click(); await page.keyboard.press('Control+B'); await page.keyboard.type('bold'); await page.keyboard.press('Control+B'); await page.keyboard.type(' plain ');
 await page.keyboard.press('Control+I'); await page.keyboard.type('it'); await page.keyboard.press('Control+I');
 check('Ctrl+B and Ctrl+I make **bold** and _italic_ text', /^\*\*bold\*\* plain _it_$/.test((await val()).trim()));
