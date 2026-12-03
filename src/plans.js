@@ -23,7 +23,7 @@ export const PAID_PLANS = ['team', 'suite', 'pro'];
 //   Paid and in good standing (active, trialing, past_due: a short grace while the card is retried) → the plan with the seats paid for.
 //   Anything else (none, paused, canceled) → Free.   A lifetime licence beats everything.
 export function entitlements(sub) {
-  if (sub && sub.license === 'lifetime_unlimited') return { plan: 'pro', license: 'lifetime_unlimited', seats: Infinity, features: new Set(ALL_FEATURES), paid: false };
+  if (sub && sub.license === 'lifetime_unlimited') return { plan: 'pro', license: 'lifetime_unlimited', seats: Infinity, ticketLimit: Infinity, features: new Set(ALL_FEATURES), paid: false };
   const good = sub && ['active', 'trialing', 'past_due'].includes(sub.status) && PAID_PLANS.includes(sub.plan) && Number(sub.seats_paid) > 0;
   if (!good) return { plan: 'free', license: null, seats: FREE_SEATS, ticketLimit: FREE_MONTHLY_TICKETS, features: new Set(PLANS.free.features), paid: false };
   return { plan: sub.plan, license: null, seats: Number(sub.seats_paid), ticketLimit: Infinity, features: new Set(PLANS[sub.plan].features), paid: true, interval: sub.interval || null };
