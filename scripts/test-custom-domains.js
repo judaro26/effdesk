@@ -16,7 +16,7 @@ const pool = {
     return {
       escapeLiteral: value => "'" + String(value).replace(/'/g, "''") + "'",
       async query(sql, params = []) {
-        if (sql.startsWith('begin;')) return { rows: [] };
+        if (/^(?:begin\b|commit\b|rollback\b)/i.test(sql.trim())) return { rows: [] };
         if (sql.includes('select id,status from help_custom_domains')) {
           const row = [...rows.values()].find(x => x.hostname.toLowerCase() === String(params[0]).toLowerCase());
           return { rows: row ? [{ id: row.id, status: row.status }] : [] };
