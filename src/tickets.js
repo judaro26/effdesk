@@ -6,6 +6,8 @@ import { defsOf, cleanValues } from './fields.js';
 import { clean as cleanHtml, plainOf } from './html-clean.js';
 import { ensureContact } from './contacts.js';
 import net from 'node:net';
+import { getEntitlements } from './billing.js';
+import { FREE_MONTHLY_TICKETS } from './plans.js';
 
 export const STATUSES = ['open', 'pending', 'on_hold', 'solved', 'closed'];
 export const PRIORITIES = ['low', 'normal', 'high', 'urgent'];
@@ -25,6 +27,8 @@ const who = a => (a && (a.name || a.email)) || 'Customer';
 
 // a new ticket with its first message (from the requester, or from an agent who is logging a call)
 export async function createTicket(pool, orgId, actor, input, existingClient = null) {
+  const ent = await getEntitlements(pool, orgId);
+  const ticketLimit = Number.isFinite(ent.ticketLimit) ? ent.ticketLimit : Infinity;
   const subject = clean(input.subject, 200), safeHtml = input.htmlBody ? cleanHtml(String(input.htmlBody).slice(0, 100000), { allowCidImages: input.channel === 'email' }) : null, body = clean(input.body, 20000) || (safeHtml ? clean(plainOf(safeHtml), 20000) : ''), email = clean(input.requesterEmail, 254).toLowerCase();
   if (!subject) return fail('Give the ticket a subject.');
   if (!body) return fail('Write the first message.');
@@ -32,6 +36,13 @@ export async function createTicket(pool, orgId, actor, input, existingClient = n
   const priority = PRIORITIES.includes(input.priority) ? input.priority : 'normal';
   const kind = actor && (input.firstKind === 'agent' || input.firstKind === 'note') ? input.firstKind : 'requester';   // an agent can open a ticket with a public reply or a note
   const run = async c => {
+    if (ticketLimit !== Infinity) {
+      // Serialize ticket creation per workspace so concurrent requests cannot
+      // race past the monthly Free allowance. The lock is transaction-scoped.
+      await c.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [orgId]);
+      const usage = Number((await c.query("select count(*)::int as used from tickets where org_id=$1 and created_at >= date_trunc('month', now())", [orgId])).rows[0]?.used || 0);
+      if (usage >= ticketLimit) return { ok: false, status: 402, error: 'Your Free plan includes ' + ticketLimit + ' new tickets per month. Upgrade your plan to keep accepting new tickets.', code: 'MONTHLY_TICKET_LIMIT', upgrade: true, usage: { used: usage, limit: ticketLimit, remaining: 0 } };
+    }
     let lifecycleParentId = null;
     if (input.lifecycleParentTicketNumber !== undefined && input.lifecycleParentTicketNumber !== null) {
       const parent = (await c.query('select id,status,closed_at,subject from tickets where org_id=$1 and number=$2 for update',[orgId,Number(input.lifecycleParentTicketNumber)||0])).rows[0];
@@ -54,6 +65,14 @@ export async function createTicket(pool, orgId, actor, input, existingClient = n
     return { ok: true, ticket: t, messageRowId: mid };
    };
   return existingClient ? run(existingClient) : withOrg(pool, orgId, run);
+}
+
+// Current calendar-month ticket usage for the account usage meter.
+export async function getTicketUsage(pool, orgId, ent = null) {
+  const current = ent || await getEntitlements(pool, orgId);
+  const limit = Number.isFinite(current.ticketLimit) ? current.ticketLimit : null;
+  const used = await withOrg(pool, orgId, async c => Number((await c.query(\"select count(*)::int as used from tickets where org_id=$1 and created_at >= date_trunc('month', now())\", [orgId])).rows[0]?.used || 0));
+  return { used, limit, remaining: limit == null ? null : Math.max(0, limit - used), resetsAt: await pool.query(\"select (date_trunc('month', now()) + interval '1 month')::text as at\").then(r => r.rows[0]?.at || null) };
 }
 
 // the list: filter by status, assignee ("me", "none" or a user id), a text search and one tag; newest activity first; paged
