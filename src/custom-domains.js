@@ -36,10 +36,10 @@ const publicRow = (row, target) => ({
   dnsTarget: target || '', createdAt: row.created_at, updatedAt: row.updated_at,
   lastCheckedAt: row.last_checked_at
 });
-const configured = env => !!(String(env.CLOUDFLARE_API_TOKEN || '').trim() && String(env.CLOUDFLARE_ZONE_ID || '').trim() && String(env.PORTAL_CUSTOM_HOSTNAME_TARGET || '').trim());
+const configured = env => !!(String(env.CLOUDFLARE_CUSTOM_HOSTNAME_API_TOKEN || '').trim() && String(env.CLOUDFLARE_ZONE_ID || '').trim() && String(env.PORTAL_CUSTOM_HOSTNAME_TARGET || '').trim());
 const api = async (env, path, options = {}, fetchFn = fetch) => {
   const response = await fetchFn('https://api.cloudflare.com/client/v4/zones/' + encodeURIComponent(env.CLOUDFLARE_ZONE_ID) + '/custom_hostnames' + path, {
-    ...options, headers: { Authorization: 'Bearer ' + env.CLOUDFLARE_API_TOKEN, 'Content-Type': 'application/json', ...(options.headers || {}) }
+    ...options, headers: { Authorization: 'Bearer ' + env.CLOUDFLARE_CUSTOM_HOSTNAME_API_TOKEN, 'Content-Type': 'application/json', ...(options.headers || {}) }
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok || body.success !== true) {
