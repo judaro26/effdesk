@@ -158,3 +158,44 @@
 :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-setup-track span{background:#ed7658}
 @media(max-width:760px){:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-page{padding:14px;gap:13px}:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-hero{flex-direction:column;gap:18px;padding:21px;min-height:0}:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-hero-pulse{width:100%;align-self:stretch}:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-metric{min-height:105px;padding:13px}:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-metric-value{font-size:27px}}
 @media(prefers-reduced-motion:reduce){:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-metric,:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-ticket-row{transition:none}}
+
+
+/* EffDesk Live Chat refresh — classic/default theme only. */
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-inbox{gap:18px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-inbox-hero{
+  padding:26px 28px;border:1px solid #dce7e8;border-radius:18px;
+  background:radial-gradient(circle at 92% 12%,rgba(237,118,88,.16),transparent 30%),linear-gradient(125deg,#073b42,#0d5558 72%,#17666a);
+  box-shadow:0 12px 30px rgba(17,55,61,.12)
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-inbox-eyebrow{color:#ffb19b;letter-spacing:.14em}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-inbox-hero h1{color:#fff;font-size:27px;letter-spacing:-.045em}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-inbox-hero p{color:#d1e2e3;max-width:650px;line-height:1.55}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-inbox-toolbar{gap:10px;padding:12px 14px;border:1px solid #e5eaed;border-radius:13px;background:#fff}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-inbox-search,
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-inbox-filter{min-height:40px;border-color:#dfe7e9;border-radius:9px;background:#fbfcfc}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-inbox-panel{overflow:hidden;border:1px solid #e3eaec;border-radius:15px;background:#fff;box-shadow:0 4px 16px rgba(20,45,54,.035)}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-inbox-panel-head{padding:16px 18px;background:#fbfcfc;border-bottom:1px solid #edf1f2}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-inbox-panel-head h2{color:#20383f;font-size:14px;font-weight:750;letter-spacing:-.015em}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-inbox-panel-head p{color:#819198;font-size:11px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-inbox-card{padding:14px 16px;border-bottom:1px solid #edf1f2;transition:background .14s ease}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-inbox-card:hover{background:#fff8f5}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-inbox-card.is-new{background:#fff8f4}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-inbox-accept{border-radius:9px;background:#ed7658;color:#fff;font-weight:750;box-shadow:0 3px 8px rgba(237,118,88,.18)}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-agent-workspace{gap:14px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-agent-workspace>.chat-agent-conversation>.conv{border:1px solid #e2e9eb;border-radius:16px;background:#fff;box-shadow:0 8px 26px rgba(20,45,54,.055)}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-agent-conversation .chat-agent-head{padding:17px 19px;background:linear-gradient(115deg,#fff,#f7f9f9);border-bottom:1px solid #e9eff0}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-agent-conversation .chat-agent-eyebrow{color:#b75a43}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-agent-conversation .chat-agent-head-copy strong{color:#183940;font-size:17px;letter-spacing:-.025em}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-agent-conversation .chat-agent-email,
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-agent-conversation .chat-agent-time-meta{color:#788b91}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-agent-conversation .chat-theme-quick-select{border:1px solid #dfe7e9;border-radius:9px;background:#fff;color:#29464c}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-agent-workspace .chat-agent-conversation>.info{border-color:#e2e9eb;border-radius:15px;background:#fff;box-shadow:0 4px 16px rgba(20,45,54,.035)}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-agent-workspace .chat-agent-conversation>.info h3{color:#8a9a9f;letter-spacing:.1em}
+@media(max-width:760px){
+ :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-inbox-hero{padding:20px;border-radius:14px}
+ :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-inbox-hero h1{font-size:23px}
+ :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-inbox-toolbar{padding:10px}
+}
+@media(prefers-reduced-motion:reduce){
+ :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-inbox-card{transition:none}
+}
