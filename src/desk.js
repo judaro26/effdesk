@@ -31,8 +31,10 @@ export const labelsInUse = (pool, orgId) => withOrg(pool, orgId, async c => ({ o
 const DEFAULT_TICKET_SIDEBAR_FIELDS = ['requester','assignee','priority','status','type','queue','client','tags','cc','followers','created','updated'];
 export const getTicketSidebarLayout = (pool, orgId) => withOrg(pool, orgId, async c => {
   const row = (await c.query('select fields from workspace_ticket_sidebar_layout where org_id = $1', [orgId])).rows[0];
-  const fields = Array.isArray(row?.fields) ? row.fields.filter((v, i, a) => typeof v === 'string' && a.indexOf(v) === i) : DEFAULT_TICKET_SIDEBAR_FIELDS;
-  return { ok: true, ticketSidebarFields: fields.length ? fields : DEFAULT_TICKET_SIDEBAR_FIELDS };
+  const customKeys = (await c.query('select key from custom_fields where org_id = $1 order by position, id', [orgId])).rows.map(f => 'custom:' + f.key);
+  const defaults = DEFAULT_TICKET_SIDEBAR_FIELDS.concat(customKeys);
+  const fields = Array.isArray(row?.fields) ? row.fields.filter((v, i, a) => typeof v === 'string' && a.indexOf(v) === i) : defaults;
+  return { ok: true, ticketSidebarFields: fields.length ? fields : defaults };
 });
 export const saveTicketSidebarLayout = (pool, orgId, actor, input) => withOrg(pool, orgId, async c => {
   if (!Array.isArray(input.fields) || input.fields.length > 40) return fail('Choose a valid ticket sidebar layout.');
