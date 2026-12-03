@@ -89,14 +89,19 @@ export async function addCustomDomain(pool, orgId, hostname, { env = process.env
   if (!configured(env)) return fail('Custom-domain provisioning is not configured yet. Contact EffDesk support.', 503);
   const reserved = String(env.PORTAL_CUSTOM_HOSTNAME_TARGET || '').toLowerCase();
   if (host === reserved || host.endsWith('.' + reserved)) return fail('That hostname conflicts with the EffDesk routing target.');
-  const existing = await withOrg(pool, orgId, async c => (await c.query('select id from help_custom_domains where lower(hostname)=lower($1)', [host])).rows[0] || null);
-  if (existing) return fail('That hostname is already registered to this workspace.');
-  const id = crypto.randomUUID();
+  const existing = await withOrg(pool, orgId, async c => (await c.query('select id,status from help_custom_domains where lower(hostname)=lower($1)', [host])).rows[0] || null);
+  if (existing && existing.status !== 'disabled') return fail('That hostname is already registered to this workspace.');
+  const id = existing?.id || crypto.randomUUID();
   try {
-    await withOrg(pool, orgId, async c => c.query(
-      `insert into help_custom_domains (id,org_id,hostname,status,ssl_status,cloudflare_status,cloudflare_ssl_status)
-       values ($1,$2,$3,'pending','pending','pending','pending')`, [id, orgId, host]
-    ));
+    await withOrg(pool, orgId, async c => existing
+      ? c.query(`update help_custom_domains set status='pending',ssl_status='pending',cloudflare_status='pending',
+          cloudflare_ssl_status='pending',cloudflare_hostname_id=null,ownership_verification='{}'::jsonb,
+          ssl_validation_records='[]'::jsonb,verification_errors='[]'::jsonb,verified_at=null,
+          last_checked_at=null,updated_at=now() where org_id=$1 and id=$2`, [orgId, id])
+      : c.query(
+          `insert into help_custom_domains (id,org_id,hostname,status,ssl_status,cloudflare_status,cloudflare_ssl_status)
+           values ($1,$2,$3,'pending','pending','pending','pending')`, [id, orgId, host]
+        ));
   } catch (e) {
     if (e.code === '23505') return fail('That hostname is already registered.'); throw e;
   }
