@@ -64,13 +64,17 @@ const pendingFetch = async (url, init) => {
   } });
 };
 const added = await addCustomDomain(pool, 'org-1', 'Help.Example.com', { env, fetchFn: pendingFetch });
-check('a valid hostname is provisioned with Cloudflare TXT validation and a workspace-scoped metadata tag',
+check('a valid hostname is provisioned with Cloudflare TXT validation without requiring custom metadata entitlement',
   added.ok && added.domain.hostname === 'help.example.com'
   && added.domain.ownershipVerification.value === 'owner-token'
   && added.domain.sslValidationRecords[0].txt_value === 'certificate-token'
   && calls[0].init.headers.Authorization === 'Bearer test-secret-not-for-client' && calls[0].init.headers.Authorization !== 'Bearer legacy-token-must-not-be-used'
   && JSON.parse(calls[0].init.body).ssl.method === 'txt'
-  && JSON.parse(calls[0].init.body).custom_metadata.effdesk_workspace === 'acme');
+  && !Object.hasOwn(JSON.parse(calls[0].init.body), 'custom_metadata'));
+
+rows.get(added.domain.id).status = 'failed';
+const retried = await addCustomDomain(pool, 'org-1', 'help.example.com', { env, fetchFn: pendingFetch });
+check('a failed Cloudflare registration can be retried without deleting the workspace record', retried.ok && retried.domain.id === added.domain.id);
 
 check('the workspace-facing response never contains the Cloudflare API token',
   !JSON.stringify(added).includes('test-secret-not-for-client') && !JSON.stringify(added).includes('legacy-token-must-not-be-used'));

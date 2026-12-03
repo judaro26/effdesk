@@ -90,7 +90,7 @@ export async function addCustomDomain(pool, orgId, hostname, { env = process.env
   const reserved = String(env.PORTAL_CUSTOM_HOSTNAME_TARGET || '').toLowerCase();
   if (host === reserved || host.endsWith('.' + reserved)) return fail('That hostname conflicts with the EffDesk routing target.');
   const existing = await withOrg(pool, orgId, async c => (await c.query('select id,status from help_custom_domains where lower(hostname)=lower($1)', [host])).rows[0] || null);
-  if (existing && existing.status !== 'disabled') return fail('That hostname is already registered to this workspace.');
+  if (existing && !['disabled', 'failed'].includes(existing.status)) return fail('That hostname is already registered to this workspace.');
   const id = existing?.id || crypto.randomUUID();
   try {
     await withOrg(pool, orgId, async c => existing
@@ -107,10 +107,10 @@ export async function addCustomDomain(pool, orgId, hostname, { env = process.env
   }
   let cloudflareHostnameId = '';
   try {
-    const org = (await pool.query('select slug from "organization" where id=$1', [orgId])).rows[0];
+    // Workspace routing is resolved through EffDesk's private hostname registry.
+    // Cloudflare custom_metadata is an Enterprise add-on and is not required here.
     const result = await api(env, '', { method: 'POST', body: JSON.stringify({
       hostname: host,
-      custom_metadata: { effdesk_org_id: orgId, effdesk_workspace: String(org?.slug || '') },
       ssl: { method: 'txt', type: 'dv', bundle_method: 'ubiquitous', settings: { min_tls_version: '1.2', http2: 'on', tls_1_3: 'on' } }
     }) }, fetchFn);
     cloudflareHostnameId = clean(result?.id, 80);
