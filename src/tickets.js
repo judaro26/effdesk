@@ -7,7 +7,6 @@ import { clean as cleanHtml, plainOf } from './html-clean.js';
 import { ensureContact } from './contacts.js';
 import net from 'node:net';
 import { getEntitlements } from './billing.js';
-import { FREE_MONTHLY_TICKETS } from './plans.js';
 
 export const STATUSES = ['open', 'pending', 'on_hold', 'solved', 'closed'];
 export const PRIORITIES = ['low', 'normal', 'high', 'urgent'];
