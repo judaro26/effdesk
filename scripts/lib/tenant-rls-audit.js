@@ -4,15 +4,20 @@
 // are combined with AND and cannot broaden access.
 const TENANT_PREDICATE = /^\(*\s*org_id\s*=\s*current_setting\(\s*'app\.org_id'\s*(?:::text)?\s*,\s*true\s*\)\s*\)*$/i;
 
-// This one policy supports the single-use Microsoft OAuth callback: the callback
-// sets the SHA-256 state hash in a transaction, then consumes exactly that row.
-// Keep the policy name, command, and complete expression allowlisted; any extra
-// permissive policy or broader expression still fails the audit.
+// These narrowly scoped exceptions support pre-tenant routing callbacks. Each
+// resolver sets its lookup key transaction-locally only after authenticating
+// the provider/Worker request. Keep the table, policy, command and full
+// PostgreSQL-rendered expression exact; any broader branch fails the audit.
 const POLICY_USING_EXCEPTIONS = {
   cmdb_discovery_oauth_states: {
     policyname: 'cmdb_discovery_oauth_states_state',
     cmd: 'ALL',
     qual: "((org_id = current_setting('app.org_id'::text, true)) OR (state_hash = current_setting('app.discovery_state_hash'::text, true)))"
+  },
+  help_custom_domains: {
+    policyname: 'help_custom_domains_worker_read',
+    cmd: 'SELECT',
+    qual: "((org_id = current_setting('app.org_id'::text, true)) OR ((hostname = current_setting('app.portal_domain_hostname'::text, true)) AND (status = 'active'::text) AND (ssl_status = 'active'::text)))"
   }
 };
 
