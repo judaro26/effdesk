@@ -16,7 +16,7 @@
     if (!F() || !doc.createElement || ta.getAttribute('data-plain')) return ta;
     var el = function (tag, attrs) { var e = doc.createElement(tag); Object.keys(attrs || {}).forEach(function (k) { if (k === 'text') e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]); }); return e; };
     var wrap = el('div', { class: 'ed' }), bar = el('div', { class: 'ed-bar', role: 'toolbar', 'aria-label': 'Formatting' });
-    var area = el('div', { class: 'ed-area', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': ta.getAttribute('aria-label') || 'Message', 'data-editor': '1' });
+    var area = el('div', { class: 'ed-area', contenteditable: 'true', spellcheck: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': ta.getAttribute('aria-label') || 'Message', 'data-editor': '1' });
     if (ta.getAttribute('placeholder')) area.setAttribute('data-placeholder', ta.getAttribute('placeholder'));
     ta.setAttribute('hidden', 'hidden'); ta.setAttribute('tabindex', '-1');
     F().toDom(doc, ta.value || '', area); seed(); try { doc.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) { }

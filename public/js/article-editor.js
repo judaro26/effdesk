@@ -101,7 +101,7 @@
     }
 
     var wrap = el('div', { class: 'ae' }), bar = el('div', { class: 'ed-bar ae-bar', role: 'toolbar', 'aria-label': 'Article formatting' });
-    var area = el('div', { class: 'ed-area ae-area hc-article', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Article text', 'data-article-editor': '1' });
+    var area = el('div', { class: 'ed-area ae-area hc-article', contenteditable: 'true', spellcheck: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Article text', 'data-article-editor': '1' });
     var src = el('textarea', { class: 'ae-src', 'aria-label': 'Article HTML', spellcheck: 'false', hidden: 'hidden', rows: '16' });
     var dlg = el('div', { class: 'ae-dlg', hidden: 'hidden' }), imgBar = el('div', { class: 'ae-dlg', hidden: 'hidden', 'data-image-bar': '1' }), picked = null, sourceMode = false;
     function setHtml(h) { area.innerHTML = clean(h) || '<p><br></p>'; if (typeof countWords === 'function') countWords(); area.dispatchEvent(new win.Event('input', { bubbles: true })); }
