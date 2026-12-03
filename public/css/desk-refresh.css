@@ -113,3 +113,48 @@
 @media(prefers-reduced-motion:reduce){
   :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .rail .ri,:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .btn{transition:none}
 }
+
+/* Command-center dashboard refresh — visual-only layer matching the agent workspace. */
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-page{gap:18px;padding:clamp(18px,2.2vw,34px);max-width:1680px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-hero{min-height:204px;border:1px solid rgba(255,255,255,.1);border-radius:18px;background:radial-gradient(circle at 78% 10%,rgba(255,154,126,.16),transparent 32%),linear-gradient(115deg,#123941 0%,#102f37 62%,#183f46 100%);box-shadow:0 14px 34px rgba(12,38,45,.14);color:#fff}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-hero::before{border-color:rgba(255,255,255,.12);box-shadow:0 0 0 34px rgba(255,255,255,.025),0 0 0 72px rgba(255,255,255,.018)}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-hero .dash-eyebrow{color:#ffad96}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-hero h2{color:#fff}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-hero p{color:#c3d4d7}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-hero .btn:not(.l){background:#ed7658;border-color:#ed7658;color:#fff;box-shadow:0 5px 16px rgba(0,0,0,.16)}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-hero .btn.l{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.2);color:#fff}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-hero-pulse{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.15);box-shadow:0 8px 22px rgba(0,0,0,.12);backdrop-filter:blur(14px)}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-pulse-label,:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-pulse-row{color:#c3d4d7}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-pulse-row strong{color:#fff}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-pulse-icon{background:rgba(255,154,126,.16);color:#ffad96}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-pulse-icon.solved{background:rgba(91,201,151,.16);color:#82dfb4}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-pulse-foot{border-color:rgba(255,255,255,.14);color:#c3d4d7}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-metrics{gap:12px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-metric{min-height:116px;padding:17px 18px;border:1px solid #e5eaed;border-radius:13px;background:#fff;box-shadow:0 3px 12px rgba(20,45,54,.035)}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp button.dash-metric:hover{border-color:#f0b6a7;box-shadow:0 9px 22px rgba(20,45,54,.08);transform:translateY(-2px)}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-metric-value{color:#172f36;font-size:31px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-metric-label{color:#60757c;font-size:11px;font-weight:700}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-metric-sub{color:#819198;font-size:10px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-panel{border:1px solid #e5eaed;border-radius:14px;background:#fff;box-shadow:0 3px 12px rgba(20,45,54,.035)}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-panel-head{padding:17px 19px 14px;border-bottom:1px solid #edf0f1}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-panel-head h3{color:#20383f;font-size:15px;font-weight:720;letter-spacing:-.025em}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-panel-head .m{color:#819198}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-count{border:1px solid #e7edef;border-radius:999px;background:#f5f8f9;color:#60757c}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-chart{padding:17px 19px 15px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-day-bars{border-bottom:1px solid #e8edef;background:repeating-linear-gradient(to top,transparent 0,transparent 24%,#f1f4f5 25%)}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-bar.created{background:#ed7658}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-bar.solved{background:#2f8b91}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-day-label{color:#819198}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-trend-totals{color:#687b82}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-ticket-row{padding:13px 18px;border-bottom:1px solid #edf0f1;transition:background .14s ease}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-ticket-row:hover{background:#fff8f5}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-ticket-title{color:#20383f;font-weight:650}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-ticket-meta{color:#819198}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-empty{padding:25px 18px;color:#687b82}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-setup,:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-portal{border:1px solid #e5eaed;border-radius:14px;background:#fff;box-shadow:0 3px 12px rgba(20,45,54,.035)}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-setup-row{border-radius:9px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-setup-row:hover{background:#fff8f5}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-setup-track{background:#edf1f2}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-setup-track span{background:#ed7658}
+@media(max-width:760px){:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-page{padding:14px;gap:13px}:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-hero{flex-direction:column;gap:18px;padding:21px;min-height:0}:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-hero-pulse{width:100%;align-self:stretch}:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-metric{min-height:105px;padding:13px}:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-metric-value{font-size:27px}}
+@media(prefers-reduced-motion:reduce){:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-metric,:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .dash-ticket-row{transition:none}}
