@@ -21,18 +21,41 @@ const normalizeHost = value => {
 };
 export default logged('portal-domain', async req => {
   if (req.method !== 'GET') return json(405, { error: 'Method not allowed.' });
-  const { env = process.env, pool } = context();
-  if (!equalSecret(req.headers.get('x-effdesk-secret') || '', env.PORTAL_PROXY_SECRET || '')) return json(404, { error: 'Not found.' });
+  const { pool } = context();
+  if (!equalSecret(req.headers.get('x-effdesk-secret') || '', process.env.PORTAL_PROXY_SECRET || '')) return json(404, { error: 'Not found.' });
   const hostname = normalizeHost(new URL(req.url).searchParams.get('hostname'));
   if (!hostname) return json(400, { error: 'Invalid hostname.' });
-  const result = await pool.query(
-    `select o.slug from help_custom_domains d
-       join "organization" o on o.id = d.org_id
-      where lower(d.hostname) = $1 and d.status = 'active' and d.ssl_status = 'active'
-      limit 1`,
-    [hostname]
-  );
-  const slug = result.rows[0]?.slug;
-  return slug ? json(200, { ok: true, slug }) : json(404, { error: 'Hostname is not active.' });
+
+  // Scope the cross-tenant resolver exception to one hostname and one
+  // transaction. SET LOCAL state cannot leak when this pooled connection is
+  // returned to the pool, including on errors.
+  const client = await pool.connect();
+  let inTransaction = false;
+  let destroyConnection = null;
+  try {
+    await client.query('begin');
+    inTransaction = true;
+    await client.query("select set_config('app.portal_domain_hostname', $1, true)", [hostname]);
+    const result = await client.query(
+      `select o.slug from help_custom_domains d
+         join "organization" o on o.id = d.org_id
+        where lower(d.hostname) = $1 and d.status = 'active' and d.ssl_status = 'active'
+        limit 1`,
+      [hostname]
+    );
+    await client.query('commit');
+    inTransaction = false;
+    const slug = result.rows[0]?.slug;
+    return slug ? json(200, { ok: true, slug }) : json(404, { error: 'Hostname is not active.' });
+  } catch (error) {
+    if (inTransaction) {
+      try { await client.query('rollback'); } catch (rollbackError) { destroyConnection = rollbackError; }
+    } else {
+      destroyConnection = error;
+    }
+    throw error;
+  } finally {
+    client.release(destroyConnection || undefined);
+  }
 });
 export const config = { path: '/api/portal-domain' };
