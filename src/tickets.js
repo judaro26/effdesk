@@ -70,8 +70,12 @@ export async function createTicket(pool, orgId, actor, input, existingClient = n
 export async function getTicketUsage(pool, orgId, ent = null) {
   const current = ent || await getEntitlements(pool, orgId);
   const limit = Number.isFinite(current.ticketLimit) ? current.ticketLimit : null;
-  const used = await withOrg(pool, orgId, async c => Number((await c.query("select count(*)::int as used from tickets where org_id=$1 and created_at >= date_trunc('month', now())", [orgId])).rows[0]?.used || 0));
-  return { used, limit, remaining: limit == null ? null : Math.max(0, limit - used), resetsAt: await pool.query(\"select (date_trunc('month', now()) + interval '1 month')::text as at\").then(r => r.rows[0]?.at || null) };
+  const usage = await withOrg(pool, orgId, async client => (await client.query(
+    "select count(*)::int as used, (date_trunc('month', now()) + interval '1 month')::text as resets_at from tickets where org_id=$1 and created_at >= date_trunc('month', now())",
+    [orgId]
+  )).rows[0]);
+  const used = Number(usage?.used || 0);
+  return { used, limit, remaining: limit == null ? null : Math.max(0, limit - used), resetsAt: usage?.resets_at || null };
 }
 
 // the list: filter by status, assignee ("me", "none" or a user id), a text search and one tag; newest activity first; paged
