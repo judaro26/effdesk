@@ -90,7 +90,7 @@ export async function addCustomDomain(pool, orgId, hostname, { env = process.env
   const reserved = String(env.PORTAL_CUSTOM_HOSTNAME_TARGET || '').toLowerCase();
   if (host === reserved || host.endsWith('.' + reserved)) return fail('That hostname conflicts with the EffDesk routing target.');
   const existing = await withOrg(pool, orgId, async c => (await c.query('select id,status from help_custom_domains where lower(hostname)=lower($1)', [host])).rows[0] || null);
-  if (existing && existing.status !== 'disabled') return fail('That hostname is already registered to this workspace.');
+  if (existing && !['disabled', 'failed'].includes(existing.status)) return fail('That hostname is already registered to this workspace.');
   const id = existing?.id || crypto.randomUUID();
   try {
     await withOrg(pool, orgId, async c => existing
