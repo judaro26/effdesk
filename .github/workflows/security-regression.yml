@@ -135,6 +135,8 @@ jobs:
 
       - name: Test Help Center and customer portal protections
         run: node scripts/test-help.js
+      - name: Test custom Help Center domain lifecycle
+        run: node --check src/custom-domains.js && node scripts/test-custom-domains.js
 
       - name: Test workspace status isolation and browser telemetry privacy
         run: node scripts/test-workspace-status.js
