@@ -14,6 +14,7 @@ w.eval(pub('js/format.js')); w.eval(pub('js/chat.js')); await tick();
 const $ = s => w.document.querySelector(s);
 check('the widget installs browser error and unhandled-rejection reporting hooks', jsIncludesReporting());
 check('the window shows the title and color from the settings and a start form', $('#title').textContent === 'Ask Acme' && w.document.documentElement.style.getPropertyValue('--c') === '#aa0000' && $('#head img.chat-brand').getAttribute('src') === 'https://cdn.example.com/acme.png' && !!$('input[aria-label="Your email"]'));
+check('the visitor contact form enables browser spell-checking', $('textarea[aria-label="Your message"]').getAttribute('spellcheck') === 'true');
 $('input[aria-label="Your name"]').value = 'Vera'; $('input[aria-label="Your email"]').value = 'v@x.co'; $('textarea').value = 'hello'; $('form').dispatchEvent(new w.Event('submit', { cancelable: true })); await tick(30);
 check('starting sends the details and opens the conversation', calls.some(c => /start/.test(c[0]) && c[1].email === 'v@x.co' && c[1].message === 'hello') && !!$('#log'));
 check('successful visitor polling updates chat controls without a browser ReferenceError', !$('#chat-connection-warning') && !calls.some(c => /client-log/.test(c[0])));
