@@ -33,7 +33,7 @@
           security.backupCodes.forEach(function (code) { codes.appendChild(el('code', {}, String(code))); });
           list.appendChild(codes);
           list.appendChild(el('button', { type: 'button', class: 'btn l', onclick: function () {
-            var text = security.backupCodes.join('\\n');
+            var text = security.backupCodes.join('\n');
             if (root.navigator && root.navigator.clipboard && root.navigator.clipboard.writeText) root.navigator.clipboard.writeText(text).then(function () { say('Recovery codes copied. Store them somewhere safe.'); }, function () { say('Copy was unavailable. Select and copy the recovery codes manually.', true); });
             else say('Select and copy the recovery codes manually.', true);
           } }, 'Copy recovery codes'));
@@ -53,8 +53,8 @@
           (function () {
             var code = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '6', pattern: '[0-9]{6}', placeholder: '000000', 'aria-label': '6-digit authenticator code' });
             return el('div', { class: 'security-verify-row' }, code, el('button', { type: 'button', class: 'btn', onclick: function () {
-              var value = code.value.replace(/\\s/g, '');
-              if (!/^\\d{6}$/.test(value)) return say('Enter the 6-digit code from your authenticator app.', true);
+              var value = code.value.replace(/\s/g, '');
+              if (!/^\d{6}$/.test(value)) return say('Enter the 6-digit code from your authenticator app.', true);
               call('POST', '/api/auth/two-factor/verify-totp', { code: value }).then(function (r) {
                 if (!r.ok) return say((r.body && (r.body.message || r.body.error)) || 'That code could not be verified. Check your authenticator app and try again.', true);
                 security.verified = true;
