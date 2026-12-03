@@ -711,6 +711,7 @@ export async function inboundEmail(req, { pool, store, mailer, env = process.env
   }
   const preparedInline = prepareInlineDataImages(full.html || '');
   const res = await handleInbound(pool, env, { from: full.from || ev.data.from, to: full.to || ev.data.to, receivedFor: full.received_for || ev.data.received_for, messageId: full.message_id || ev.data.message_id, subject: full.subject || ev.data.subject, text: full.text, html: preparedInline.html, headers: full.headers, authentication: full.authentication, attachments: full.attachments || ev.data.attachments });
+  if (res.code === 'MONTHLY_TICKET_LIMIT') return json(402, { error: res.error || 'This workspace has reached its monthly ticket allowance.', code: res.code, upgrade: true });
   if (res.ok && res.messageRowId) {
     let stored = { inline: [] };
     const attachmentMetadata = full.attachments || ev.data.attachments || [];
