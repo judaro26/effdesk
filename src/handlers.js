@@ -21,7 +21,7 @@ import { suggestReply, summarize as aiSummarize, rewrite as aiRewrite, usage as 
 import { source as migrationSource, Wait, Bad, PROVIDERS } from './migration-sources.js';
 import { ownerWorkspaces, slugStatus, holdSlug, pendingOf, createWorkspace, changePending, cleanCompany, normalizeSlug } from './onboarding.js';
 import { validAvatar } from './avatar.js';
-import { createTicket, listTickets, getTicket, recordTicketView, addMessage, updateTicket, listAgents } from './tickets.js';
+import { createTicket, listTickets, getTicket, recordTicketView, addMessage, updateTicket, listAgents, getTicketUsage } from './tickets.js';
 import * as desk from './desk.js';
 import { globalSearch, listContacts, contactForEmail, saveContact } from './contacts.js';
 import { syncTicketUpdate, syncTicketComment } from './project-integrations.js';
@@ -126,7 +126,7 @@ export async function me(req, { pool, auth, env = process.env }) {
   const s = await session(auth, req); if (!s) return json(401, { error: 'Sign in first.' });
   const orgs = (await pool.query(`select o.id, o.name, o.slug, m.role from member m join "organization" o on o.id = m."organizationId" where m."userId" = $1 order by o.name`, [s.user.id])).rows;
   const out = [];
-  await Promise.all(orgs.map(async (o, i) => { const [ent, used] = await Promise.all([getEntitlements(pool, o.id), seatsUsed(pool, o.id)]); out[i] = { ...o, suspended: ent.suspended ? ent.suspendedReason || true : undefined, plan: ent.plan, license: ent.license, seats: ent.seats === Infinity ? null : ent.seats, seatsUsed: used, features: [...ent.features] }; }));
+  await Promise.all(orgs.map(async (o, i) => { const [ent, used, ticketUsage] = await Promise.all([getEntitlements(pool, o.id), seatsUsed(pool, o.id), getTicketUsage(pool, o.id)]); out[i] = { ...o, ticketUsage, suspended: ent.suspended ? ent.suspendedReason || true : undefined, plan: ent.plan, license: ent.license, seats: ent.seats === Infinity ? null : ent.seats, seatsUsed: used, features: [...ent.features] }; }));
   const pend0 = await pendingOf(pool, s.user.id), pend = pend0 && { ...pend0, ownerWorkspace: ownerWorkspaces(env)[pend0.slug] === String(s.user.email).toLowerCase() };
   const agentNumber = Number((await pool.query('select agent_number from "user" where id = $1', [s.user.id])).rows[0]?.agent_number) || null;
   return json(200, { deskBase: String(env.DESK_BASE_DOMAIN || '').toLowerCase().replace(/^\./, ''), user: { id: s.user.id, agentNumber, email: s.user.email, name: s.user.name, twoFactor: !!s.user.twoFactorEnabled, emailVerified: !!s.user.emailVerified }, organizations: out, pendingWorkspace: pend, banner: publicBanner(await platformSettings(pool)) });
@@ -711,6 +711,7 @@ export async function inboundEmail(req, { pool, store, mailer, env = process.env
   }
   const preparedInline = prepareInlineDataImages(full.html || '');
   const res = await handleInbound(pool, env, { from: full.from || ev.data.from, to: full.to || ev.data.to, receivedFor: full.received_for || ev.data.received_for, messageId: full.message_id || ev.data.message_id, subject: full.subject || ev.data.subject, text: full.text, html: preparedInline.html, headers: full.headers, authentication: full.authentication, attachments: full.attachments || ev.data.attachments });
+  if (res.code === 'MONTHLY_TICKET_LIMIT') return json(402, { error: res.error || 'This workspace has reached its monthly ticket allowance.', code: res.code, upgrade: true });
   if (res.ok && res.messageRowId) {
     let stored = { inline: [] };
     const attachmentMetadata = full.attachments || ev.data.attachments || [];
