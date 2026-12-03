@@ -72,6 +72,10 @@ check('a valid hostname is provisioned with Cloudflare TXT validation without re
   && JSON.parse(calls[0].init.body).ssl.method === 'txt'
   && !Object.hasOwn(JSON.parse(calls[0].init.body), 'custom_metadata'));
 
+rows.get(added.domain.id).status = 'failed';
+const retried = await addCustomDomain(pool, 'org-1', 'help.example.com', { env, fetchFn: pendingFetch });
+check('a failed Cloudflare registration can be retried without deleting the workspace record', retried.ok && retried.domain.id === added.domain.id);
+
 check('the workspace-facing response never contains the Cloudflare API token',
   !JSON.stringify(added).includes('test-secret-not-for-client') && !JSON.stringify(added).includes('legacy-token-must-not-be-used'));
 
