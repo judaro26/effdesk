@@ -28,11 +28,11 @@ const pool = {
         if (sql.includes('update help_custom_domains set status=\'pending\',ssl_status=\'pending\'')) {
           const row = rows.get(params[1]); Object.assign(row, { status: 'pending', ssl_status: 'pending', cloudflare_status: 'pending', cloudflare_ssl_status: 'pending', cloudflare_hostname_id: null, ownership_verification: {}, ssl_validation_records: [], verification_errors: [], verified_at: null, last_checked_at: null }); return { rows: [] };
         }
-        if (sql.includes('select * from help_custom_domains')) {
-          const row = rows.get(params[1]); return { rows: row && row.org_id === params[0] ? [{ ...row }] : [] };
-        }
         if (sql.includes('where org_id=$1 and status <>')) {
           return { rows: [...rows.values()].filter(x => x.org_id === params[0] && x.status !== 'disabled').map(x => ({ ...x })) };
+        }
+        if (sql.includes('select * from help_custom_domains')) {
+          const row = rows.get(params[1]); return { rows: row && row.org_id === params[0] ? [{ ...row }] : [] };
         }
         if (sql.includes('update help_custom_domains set cloudflare_hostname_id')) {
           const row = rows.get(params[1]); Object.assign(row, { cloudflare_hostname_id: params[2], status: params[3], ssl_status: params[4], cloudflare_status: params[5], cloudflare_ssl_status: params[6], ownership_verification: JSON.parse(params[7]), ssl_validation_records: JSON.parse(params[8]), verification_errors: JSON.parse(params[9]), last_checked_at: '2026-12-02T00:01:00Z' }); return { rows: [] };
