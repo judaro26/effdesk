@@ -25,8 +25,18 @@ drop policy if exists help_custom_domains_tenant on help_custom_domains;
 create policy help_custom_domains_tenant on help_custom_domains
   using (org_id = current_setting('app.org_id', true))
   with check (org_id = current_setting('app.org_id', true));
--- The portal Worker resolver runs with the server database role and is
--- authenticated by PORTAL_PROXY_SECRET; it may read only active host mappings.
+
+-- The private portal resolver sets this transaction-local hostname only after
+-- validating PORTAL_PROXY_SECRET. This SELECT branch can expose only that one
+-- active hostname; all other operations remain tenant-scoped by the policy
+-- above. The audit helper allowlists this exact expression.
 drop policy if exists help_custom_domains_worker_read on help_custom_domains;
 create policy help_custom_domains_worker_read on help_custom_domains
-  for select using (status = 'active' and ssl_status = 'active');
+  for select using (
+    org_id = current_setting('app.org_id', true)
+    or (
+      hostname = current_setting('app.portal_domain_hostname', true)
+      and status = 'active'
+      and ssl_status = 'active'
+    )
+  );
