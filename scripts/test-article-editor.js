@@ -8,6 +8,7 @@ const mk = (o = {}) => { const ed = w.EffArticleEditor.create(w.document, { html
 const $ = (ed, s) => ed.el.querySelector(s);
 let ed = mk();
 check('stored html opens in the editor', $(ed, '[data-article-editor]').textContent === 'Hello');
+check('the article editor enables browser spell-checking', $(ed, '[data-article-editor]').getAttribute('spellcheck') === 'true');
 check('everything that enters is cleaned: scripts, handlers, styles, odd links', ed.clean('<p onclick="x()" style="a:b">a<script>alert(1)</script><a href="javascript:1">l</a><img src=x onerror=y><iframe src="https://evil.com/embed/1"></iframe></p>') === '<p>al</p>');
 check('safe things survive: heading, callout, video embed, our pictures', ed.clean('<h1>T</h1><div class="callout tip x">c</div><div class="video"><iframe src="https://player.vimeo.com/video/123456789"></iframe></div><img src="/help/acme/img/123e4567-e89b-12d3-a456-426614174000">').replace(/ alt=""/, '') === '<h2>T</h2><div class="callout tip">c</div><div class="video"><iframe src="https://player.vimeo.com/video/123456789"></iframe></div><img src="/help/acme/img/123e4567-e89b-12d3-a456-426614174000">');
 check('an empty article has no html (so it cannot be saved blank)', mk({ html: '' }).getHtml() === '');
