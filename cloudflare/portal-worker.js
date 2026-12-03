@@ -17,15 +17,37 @@ async function passDesk(request, url, env, fetchFn) {
   const out = new Headers(res.headers), loc = out.get('location'); if (loc && loc.startsWith('https://' + env.ORIGIN_HOST)) out.set('location', publicOrigin + loc.slice(('https://' + env.ORIGIN_HOST).length));
   return new Response(res.body, { status: res.status, headers: out });
 }
+async function customSlug(url, env, fetchFn) {
+  if (!env.ORIGIN_HOST || !env.PORTAL_PROXY_SECRET) return null;
+  const lookup = new URL(`https://${env.ORIGIN_HOST}/api/portal-domain`);
+  lookup.searchParams.set('hostname', url.hostname.toLowerCase());
+  const res = await fetchFn(lookup.toString(), { method: 'GET', redirect: 'manual', headers: { 'x-effdesk-secret': env.PORTAL_PROXY_SECRET, 'accept': 'application/json' } });
+  if (!res.ok) return null;
+  const data = await res.json().catch(() => null);
+  return data && data.ok === true && /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])$/.test(data.slug || '') ? data.slug : null;
+}
 export async function handle(request, env, fetchFn = fetch) {
   const url = new URL(request.url), slug = slugOf(url.hostname, env.PORTAL_DOMAIN);
-  if (!slug) return fetchFn(request);                                                              // not a portal name: leave it alone
+  if (!slug) {
+    // Own-zone hostnames that are not workspace portals must retain their
+    // existing origin behavior. Only external SaaS hostnames use the registry.
+    const host = url.hostname.toLowerCase();
+    const domain = String(env.PORTAL_DOMAIN || '').toLowerCase();
+    if (!domain || host === domain || host.endsWith('.' + domain)) return fetchFn(request);
+    const custom = await customSlug(url, env, fetchFn);
+    if (!custom) return new Response('This Help Center domain is not active.', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+    return proxyHelpCenter(request, url, env, fetchFn, custom, true);
+  }
   if (!env.ORIGIN_HOST || !env.PORTAL_PROXY_SECRET) return new Response('Portal is not configured.', { status: 503 });
   if (isDeskPath(url.pathname)) return passDesk(request, url, env, fetchFn);
   // an old-style address such as rooster.effdesk.com/help/rooster would be sent on as /help/rooster/help/rooster: send visitors to the clean address instead
   if ((request.method === 'GET' || request.method === 'HEAD') && (url.pathname === '/help/' + slug || url.pathname.startsWith('/help/' + slug + '/'))) return new Response(null, { status: 301, headers: { Location: (url.pathname.slice(('/help/' + slug).length) || '/') + url.search, 'Cache-Control': 'no-store' } });
+  return proxyHelpCenter(request, url, env, fetchFn, slug, false);
+}
+async function proxyHelpCenter(request, url, env, fetchFn, slug, customDomain) {
   const publicOrigin = 'https://' + url.hostname, path = '/help/' + slug + (url.pathname === '/' ? '' : url.pathname);
   const h = new Headers(request.headers); h.set('host', env.ORIGIN_HOST); h.set('x-effdesk-portal', publicOrigin); h.set('x-effdesk-secret', env.PORTAL_PROXY_SECRET); h.delete('cf-connecting-ip');
+  if (customDomain) { h.set('x-effdesk-workspace', slug); h.set('x-effdesk-custom-domain', url.hostname.toLowerCase()); }
   if (h.get('origin')) h.set('origin', 'https://' + env.ORIGIN_HOST);
   const init = { method: request.method, headers: h, redirect: 'manual', body: ['GET', 'HEAD'].includes(request.method) ? undefined : await request.arrayBuffer() };
   const res = await fetchFn(`https://${env.ORIGIN_HOST}${path}${url.search}`, init);

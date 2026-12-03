@@ -856,7 +856,17 @@ const maybeTriggers = async (pool, mailer, env, orgId, event, n, msg) => { if (p
 export function portalOrigin(req, env, slug) {
   const sec = env.PORTAL_PROXY_SECRET, got = req.headers.get('x-effdesk-secret'), pub = req.headers.get('x-effdesk-portal') || '';
   if (!sec || !got || got.length !== sec.length || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(sec))) return '';
-  try { const u = new URL(pub); return u.protocol === 'https:' && u.hostname.split('.')[0] === slug && !u.port && u.pathname === '/' ? u.origin : ''; } catch { return ''; }
+  try {
+    const u = new URL(pub);
+    if (u.protocol !== 'https:' || u.port || u.pathname !== '/' || u.search || u.hash) return '';
+    if (u.hostname.split('.')[0] === slug) return u.origin;
+    const workspace = req.headers.get('x-effdesk-workspace') || '';
+    const custom = (req.headers.get('x-effdesk-custom-domain') || '').toLowerCase();
+    const host = u.hostname.toLowerCase();
+    const portalDomain = String(env.PORTAL_DOMAIN || 'effdesk.com').toLowerCase();
+    if (workspace === slug && custom === host && host !== portalDomain && !host.endsWith('.' + portalDomain)) return u.origin;
+    return '';
+  } catch { return ''; }
 }
 export async function helpCenter(req, { pool, mailer, store, env = process.env, now = Date.now() }) {
   const u = new URL(req.url), parts = u.pathname.replace(/^\/help\/?/, '').split('/').filter(Boolean).map(x => { try { return decodeURIComponent(x); } catch { return ''; } });
