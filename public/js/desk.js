@@ -2884,7 +2884,7 @@
           layoutOptions.forEach(function (o) { if (working.indexOf(o[0]) < 0) working.push(o[0]); });
           var layoutRows = layoutOptions.filter(function (o) { return working.indexOf(o[0]) >= 0; }).map(function (o) {
             var key = o[0], enabled = ticketSidebarFields.indexOf(key) >= 0;
-            var cb = el('input', { type: 'checkbox', 'aria-label': 'Show ' + o[1] }); cb.checked = enabled;
+            var cb = el('input', { type: 'checkbox', 'aria-label': 'Show ' + o[1], disabled: key === 'requester' }); cb.checked = enabled;
             cb.addEventListener('change', function () { if (cb.checked) { if (ticketSidebarFields.indexOf(key) < 0) ticketSidebarFields.push(key); } else ticketSidebarFields = ticketSidebarFields.filter(function (x) { return x !== key; }); draw(); });
             var pos = ticketSidebarFields.indexOf(key);
             return el('div', { class: 'mitem' }, el('label', { class: 'grow chk' }, cb, el('span', {}, o[1])), el('button', { type: 'button', class: 'btn l sm', disabled: !enabled || pos <= 0, onclick: function () { var a = ticketSidebarFields.slice(), i = a.indexOf(key); if (i > 0) { var tmp = a[i-1]; a[i-1] = a[i]; a[i] = tmp; ticketSidebarFields = a; draw(); } } }, '↑'), el('button', { type: 'button', class: 'btn l sm', disabled: !enabled || pos < 0 || pos >= ticketSidebarFields.length-1, onclick: function () { var a = ticketSidebarFields.slice(), i = a.indexOf(key); if (i >= 0 && i < a.length-1) { var tmp = a[i+1]; a[i+1] = a[i]; a[i] = tmp; ticketSidebarFields = a; draw(); } } }, '↓'));
