@@ -17,6 +17,7 @@ check('the window shows the title and color from the settings and a start form',
 check('the visitor contact form enables browser spell-checking', $('textarea[aria-label="Your message"]').getAttribute('spellcheck') === 'true');
 $('input[aria-label="Your name"]').value = 'Vera'; $('input[aria-label="Your email"]').value = 'v@x.co'; $('textarea').value = 'hello'; $('form').dispatchEvent(new w.Event('submit', { cancelable: true })); await tick(30);
 check('starting sends the details and opens the conversation', calls.some(c => /start/.test(c[0]) && c[1].email === 'v@x.co' && c[1].message === 'hello') && !!$('#log'));
+check('the live chat composer enables browser spell-checking', $('textarea[aria-label="Message"]').getAttribute('spellcheck') === 'true');
 check('successful visitor polling updates chat controls without a browser ReferenceError', !$('#chat-connection-warning') && !calls.some(c => /client-log/.test(c[0])));
 check('the chat window submits the exact parent page URL supplied by the embed', calls.some(c => /start/.test(c[0]) && c[1].pageUrl === 'https://shop.test/products/abc'));
 const visitorIdSent = calls.find(c => /start/.test(c[0]))[1].visitorId;
