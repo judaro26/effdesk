@@ -79,6 +79,9 @@ let invalidCalls = 0;
 const invalid = await addCustomDomain(pool, 'org-1', 'https://bad.example.com', { env, fetchFn: async () => { invalidCalls++; } });
 check('invalid hostnames are rejected before any Cloudflare request', !invalid.ok && invalidCalls === 0);
 
+const legacyOnly = await listCustomDomains(pool, 'org-1', { CLOUDFLARE_API_TOKEN: 'legacy-token', CLOUDFLARE_ZONE_ID: 'zone-test', PORTAL_CUSTOM_HOSTNAME_TARGET: 'customers.effdesk.com' });
+check('legacy shared Cloudflare token alone does not enable custom-hostname provisioning', !legacyOnly.configured);
+
 const list = await listCustomDomains(pool, 'org-1', env);
 check('the domain list includes the configured CNAME target and registered hostnames',
   list.ok && list.dnsTarget === 'customers.effdesk.com' && list.domains.length === 1);
