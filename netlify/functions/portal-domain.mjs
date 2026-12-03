@@ -15,8 +15,8 @@ const equalSecret = (a, b) => {
   return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 };
 const normalizeHost = value => {
-  const host = String(value || '').trim().toLowerCase().replace(/\\.$/, '');
-  if (host.length > 253 || host.includes(':') || !/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/.test(host)) return '';
+  const host = String(value || '').trim().toLowerCase().replace(/\.$/, '');
+  if (host.length > 253 || host.includes(':') || !/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) return '';
   return host;
 };
 export default logged('portal-domain', async req => {
