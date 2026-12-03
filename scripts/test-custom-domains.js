@@ -53,7 +53,7 @@ const pool = {
     throw new Error('Unexpected pool SQL: ' + sql);
   }
 };
-const env = { CLOUDFLARE_API_TOKEN: 'test-secret-not-for-client', CLOUDFLARE_ZONE_ID: 'zone-test', PORTAL_CUSTOM_HOSTNAME_TARGET: 'customers.effdesk.com' };
+const env = { CLOUDFLARE_API_TOKEN: 'legacy-token-must-not-be-used', CLOUDFLARE_CUSTOM_HOSTNAME_API_TOKEN: 'test-secret-not-for-client', CLOUDFLARE_ZONE_ID: 'zone-test', PORTAL_CUSTOM_HOSTNAME_TARGET: 'customers.effdesk.com' };
 let calls = [];
 const pendingFetch = async (url, init) => {
   calls.push({ url, init });
@@ -68,16 +68,19 @@ check('a valid hostname is provisioned with Cloudflare TXT validation and a work
   added.ok && added.domain.hostname === 'help.example.com'
   && added.domain.ownershipVerification.value === 'owner-token'
   && added.domain.sslValidationRecords[0].txt_value === 'certificate-token'
-  && calls[0].init.headers.Authorization === 'Bearer test-secret-not-for-client'
+  && calls[0].init.headers.Authorization === 'Bearer test-secret-not-for-client' && calls[0].init.headers.Authorization !== 'Bearer legacy-token-must-not-be-used'
   && JSON.parse(calls[0].init.body).ssl.method === 'txt'
   && JSON.parse(calls[0].init.body).custom_metadata.effdesk_workspace === 'acme');
 
 check('the workspace-facing response never contains the Cloudflare API token',
-  !JSON.stringify(added).includes('test-secret-not-for-client'));
+  !JSON.stringify(added).includes('test-secret-not-for-client') && !JSON.stringify(added).includes('legacy-token-must-not-be-used'));
 
 let invalidCalls = 0;
 const invalid = await addCustomDomain(pool, 'org-1', 'https://bad.example.com', { env, fetchFn: async () => { invalidCalls++; } });
 check('invalid hostnames are rejected before any Cloudflare request', !invalid.ok && invalidCalls === 0);
+
+const legacyOnly = await listCustomDomains(pool, 'org-1', { CLOUDFLARE_API_TOKEN: 'legacy-token', CLOUDFLARE_ZONE_ID: 'zone-test', PORTAL_CUSTOM_HOSTNAME_TARGET: 'customers.effdesk.com' });
+check('legacy shared Cloudflare token alone does not enable custom-hostname provisioning', !legacyOnly.configured);
 
 const list = await listCustomDomains(pool, 'org-1', env);
 check('the domain list includes the configured CNAME target and registered hostnames',
