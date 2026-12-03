@@ -199,3 +199,183 @@
 @media(prefers-reduced-motion:reduce){
  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-inbox-card{transition:none}
 }
+
+
+/* Contacts and Companies directory refresh — aligned with the EffDesk workspace.
+   Presentation only; preserve tenant data, existing actions, and customer themes. */
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-workspace,
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-workspace{
+  box-sizing:border-box;width:100%;max-width:1480px;margin:0 auto;
+  padding:clamp(18px,2.4vw,34px);gap:18px
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-page-head{
+  align-items:center;padding:0 0 17px;margin:0 0 2px;border-bottom:1px solid var(--d-line)
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-page-head-compact{
+  min-height:72px;padding:18px 20px;border:1px solid #dce7e8;border-radius:15px;
+  background:radial-gradient(circle at 92% 10%,rgba(237,118,88,.14),transparent 28%),linear-gradient(115deg,#123941,#16464d 72%,#1c5358);
+  box-shadow:0 8px 22px rgba(12,38,45,.09)
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-page-head-compact .contact-record-type{
+  padding:0;border:0;border-radius:0;background:transparent;color:#ffb19b;
+  font-size:10px;letter-spacing:.15em
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-toolbar{
+  align-items:center;padding:13px;border:1px solid var(--d-line);border-radius:13px;
+  background:#fff;box-shadow:0 3px 12px rgba(20,45,54,.035)
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-toolbar input{
+  min-height:42px;padding:10px 13px;border:1px solid #e2e9eb;border-radius:10px;background:#f7f9fa
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-list{gap:9px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-list-row{
+  min-height:76px;padding:14px 17px;border-color:#e5eaed;border-radius:13px;
+  box-shadow:0 2px 8px rgba(20,45,54,.025);transition:background .16s,border-color .16s,transform .16s,box-shadow .16s
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-list-row:hover{
+  border-color:#efb6a7;background:#fffaf8;box-shadow:0 8px 20px rgba(20,45,54,.065);transform:translateY(-1px)
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-avatar{
+  border:1px solid #f2d8d0;border-radius:14px;
+  background:linear-gradient(145deg,#fff0eb,#f8e2dc);color:#a64d38
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-list-copy strong{
+  color:#20383f;font-size:13px;font-weight:700
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-list-copy .m{font-size:11px;color:#687b82}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-list-copy small{font-size:10px;color:#87969b}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-list-arrow{color:#9aa8ad}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-pagination{
+  display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;
+  padding-top:14px;border-top:1px solid var(--d-line)
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-pagination .m{margin-right:auto;font-size:11px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-profile-card{
+  padding:24px;border-color:#dfe8ea;border-radius:17px;
+  background:radial-gradient(circle at 95% 8%,rgba(237,118,88,.12),transparent 28%),linear-gradient(120deg,#fff,#f5f8f8);
+  box-shadow:0 7px 22px rgba(20,45,54,.055)
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-profile-card h2{
+  color:#1d363d;font-size:24px;font-weight:740;letter-spacing:-.04em
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-profile-card .m{font-size:12px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-form-grid{
+  gap:16px;padding:21px;border-color:#e4eaec;border-radius:15px;background:#fff;
+  box-shadow:0 3px 12px rgba(20,45,54,.035)
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-form-grid label{
+  gap:7px;color:#71838a;font-size:10px;font-weight:750;letter-spacing:.035em
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-form-grid input,
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-form-grid select,
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-form-grid textarea{
+  min-height:40px;padding:9px 11px;border:1px solid #e1e8ea;border-radius:9px;background:#f8fafb;color:#20383f;font-size:13px
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-form-grid textarea{min-height:104px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-form-grid :is(input,select,textarea):focus{
+  outline:0;border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px rgba(237,118,88,.11)
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-workspace>h3{
+  margin:24px 0 11px;color:#20383f;font-size:14px;font-weight:730;letter-spacing:-.02em
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-ticket-list{gap:8px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-ticket-row{
+  min-height:52px;padding:12px 14px;border-color:#e5eaed;border-radius:11px;background:#fff
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-hero{
+  border-color:rgba(255,255,255,.1);border-radius:18px;
+  background:radial-gradient(circle at 84% 12%,rgba(255,154,126,.16),transparent 30%),linear-gradient(115deg,#123941 0%,#102f37 64%,#19454c 100%);
+  box-shadow:0 12px 30px rgba(12,38,45,.13);color:#fff
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-hero .company-eyebrow{color:#ffad96}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-hero h2{color:#fff;font-size:clamp(27px,3vw,35px);font-weight:760}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-hero p{color:#c5d7da}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-hero-count{
+  border-color:rgba(255,255,255,.17);background:rgba(255,255,255,.09);backdrop-filter:blur(12px)
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-hero-count strong{color:#fff}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-hero-count span{color:#c5d7da}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-summary-grid{gap:12px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-summary-card{
+  min-height:78px;border-color:#e5eaed;border-radius:13px;background:#fff;
+  box-shadow:0 3px 12px rgba(20,45,54,.035)
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-summary-icon{
+  background:#fff0eb;color:#a64d38
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-summary-card strong{color:#20383f;font-size:23px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-editor-card{
+  padding:21px;border-color:#e5eaed;border-radius:15px;background:#fff;box-shadow:0 3px 12px rgba(20,45,54,.035)
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-editor-heading h3{color:#20383f;font-size:17px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-form-grid{gap:15px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-form-grid label>span{
+  color:#71838a;font-size:10px;letter-spacing:.035em
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-form-grid input,
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-form-grid textarea{
+  min-height:40px;padding:9px 11px;border:1px solid #e1e8ea;border-radius:9px;background:#f8fafb;color:#20383f;font-size:13px
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-form-grid textarea{min-height:104px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-form-grid :is(input,textarea):focus{
+  outline:0;border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px rgba(237,118,88,.11)
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-directory-head{
+  padding:7px 1px 12px;border-bottom:1px solid var(--d-line)
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-directory-head h3{color:#20383f;font-size:16px;font-weight:740}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-directory-count{
+  border-color:#e3e9eb;border-radius:999px;background:#fff;color:#687b82;font-size:10px;font-weight:700
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-record-grid{gap:13px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-record-card{
+  border-color:#e4eaec;border-radius:15px;background:#fff;box-shadow:0 3px 12px rgba(20,45,54,.035);
+  transition:border-color .16s,box-shadow .16s,transform .16s
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-record-card:hover{
+  border-color:#efb6a7;box-shadow:0 10px 24px rgba(20,45,54,.075);transform:translateY(-2px)
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-monogram{
+  border:1px solid #f2d8d0;border-radius:13px;background:linear-gradient(145deg,#fff0eb,#f8e2dc);color:#a64d38
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-record-name{color:#20383f;font-weight:740;letter-spacing:-.025em}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-domain{color:#71838a}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-metrics{
+  border-top:1px solid #edf0f1;border-bottom:1px solid #edf0f1
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-metrics strong{color:#20383f;font-size:19px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-section-label{
+  color:#8a999e;font-size:9px;font-weight:800;letter-spacing:.12em
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-contact-link{
+  border-color:#e7edef;border-radius:999px;background:#f8fafb;color:#425960
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-contact-link:hover{
+  border-color:#efb6a7;background:#fff4f0;color:#984832
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-card-notes{
+  border-top:1px solid #edf0f1;color:#71838a
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-empty-state{
+  border:1px dashed #d8e2e5;border-radius:15px;background:#fbfcfc
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-empty-state h3{color:#20383f}
+@media(max-width:760px){
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-workspace,
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-workspace{padding:14px;gap:13px}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-page-head-compact{min-height:62px;padding:14px}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-toolbar{padding:9px;gap:8px}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-form-grid{grid-template-columns:minmax(0,1fr);padding:14px}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-notes{grid-column:1}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-profile-card{padding:17px}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-hero{align-items:flex-start;flex-direction:column;gap:15px;padding:21px}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-hero-count{width:100%;text-align:left}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-summary-grid{grid-template-columns:minmax(0,1fr);gap:8px}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-form-grid{grid-template-columns:minmax(0,1fr)}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-notes-field{grid-column:1}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-directory-head{align-items:flex-start;flex-direction:column}
+}
+@media(prefers-reduced-motion:reduce){
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-list-row,
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-record-card{transition:none}
+}
