@@ -2643,30 +2643,82 @@
           } else {
             var domainInput = el('input', { 'aria-label': 'Custom Help Center domain', placeholder: 'help.example.com', maxlength: '253', autocomplete: 'off' });
             var domainRows = (hdomains.domains || []).map(function (d) {
-              var stateText = d.status === 'active' && d.sslStatus === 'active' ? 'Active · ready for HTTPS' : d.status === 'failed' || d.sslStatus === 'failed' ? 'Needs attention' : 'Pending verification';
+              var ready = d.status === 'active' && d.sslStatus === 'active';
+              var failed = d.status === 'failed' || d.sslStatus === 'failed';
+              var stateText = ready ? 'Live and secure' : failed ? 'Needs attention' : 'Setup in progress';
+              var stateClass = ready ? 'is-ready' : failed ? 'is-error' : 'is-pending';
               var dns = [];
               var own = d.ownershipVerification || {};
-              if (own.name && own.value) dns.push(el('div', { class: 'mitem col' }, el('strong', {}, 'Ownership TXT record'), el('span', { class: 'm' }, 'Name: ' + own.name), el('span', { class: 'm' }, 'Value: ' + own.value)));
-              (d.sslValidationRecords || []).forEach(function (v, i) { if (v.txt_name && v.txt_value) dns.push(el('div', { class: 'mitem col' }, el('strong', {}, 'Certificate TXT record' + ((d.sslValidationRecords.length > 1) ? ' ' + (i + 1) : '')), el('span', { class: 'm' }, 'Name: ' + v.txt_name), el('span', { class: 'm' }, 'Value: ' + v.txt_value))); });
-              return el('div', { class: 'mitem col', 'data-custom-domain': d.id },
-                el('div', { class: 'bar' }, el('strong', {}, d.hostname), el('span', { class: 'grow' }), el('span', { class: 'm' }, stateText)),
-                el('p', { class: 'm' }, 'Hostname: ' + d.cloudflareStatus + ' · Certificate: ' + d.cloudflareSslStatus),
-                hdomains.dnsTarget ? el('div', { class: 'mitem col' }, el('strong', {}, 'CNAME record'), el('span', { class: 'm' }, 'Name: ' + d.hostname), el('span', { class: 'm' }, 'Target: ' + hdomains.dnsTarget)) : el('p', { class: 'msg err' }, 'EffDesk has not configured the Cloudflare SaaS CNAME target yet.'),
-                dns.length ? el('div', { class: 'mlist' }, dns) : el('p', { class: 'm' }, 'Cloudflare has not returned DNS validation records yet. Refresh in a moment.'),
-                d.verificationErrors && d.verificationErrors.length ? el('p', { class: 'msg err' }, d.verificationErrors.join(' · ')) : null,
-                el('div', { class: 'bar' },
-                  el('button', { type: 'button', class: 'btn l sm', onclick: function () { api('custom-domain-refresh', { id: d.id }).then(function (r) { if (!r.ok) return noteFrom(r); hdomains = null; draw(); say('Domain status refreshed.'); }); } }, 'Refresh status'),
-                  el('button', { type: 'button', class: 'btn l sm', onclick: function () { if (root.confirm && !root.confirm('Remove ' + d.hostname + '? This also removes its Cloudflare hostname and certificate.')) return; api('custom-domain-delete', { id: d.id }).then(function (r) { if (!r.ok) return noteFrom(r); hdomains = null; draw(); say('Custom domain removed. The standard EffDesk address remains available.'); }); } }, 'Remove domain')
+              if (own.name && own.value) dns.push(el('div', { class: 'domain-record' },
+                el('span', { class: 'domain-record-kind' }, 'Ownership verification'),
+                el('strong', { class: 'domain-record-name' }, own.name),
+                el('code', { class: 'domain-record-value' }, own.value),
+                el('span', { class: 'domain-record-help' }, 'Add this TXT record at your DNS provider to prove you own the domain.')
+              ));
+              (d.sslValidationRecords || []).forEach(function (v, i) {
+                if (v.txt_name && v.txt_value) dns.push(el('div', { class: 'domain-record' },
+                  el('span', { class: 'domain-record-kind' }, 'HTTPS certificate' + (d.sslValidationRecords.length > 1 ? ' · ' + (i + 1) : '')),
+                  el('strong', { class: 'domain-record-name' }, v.txt_name),
+                  el('code', { class: 'domain-record-value' }, v.txt_value),
+                  el('span', { class: 'domain-record-help' }, 'Add this TXT record so browsers can connect securely.')
+                ));
+              });
+              return el('article', { class: 'domain-card' },
+                el('div', { class: 'domain-card-top' },
+                  el('div', { class: 'domain-card-identity' },
+                    el('span', { class: 'domain-card-icon', 'aria-hidden': 'true' }, '↗'),
+                    el('div', { class: 'domain-card-title' },
+                      el('strong', {}, d.hostname),
+                      el('span', { class: 'domain-card-caption' }, 'Custom Help Center address')
+                    )
+                  ),
+                  el('span', { class: 'domain-status ' + stateClass }, stateText)
+                ),
+                el('div', { class: 'domain-progress' },
+                  el('div', { class: 'domain-progress-step ' + (d.status === 'active' ? 'is-complete' : failed ? 'is-failed' : 'is-current') },
+                    el('span', { class: 'domain-step-dot' }, d.status === 'active' ? '✓' : '1'),
+                    el('span', {}, 'Domain ownership')
+                  ),
+                  el('div', { class: 'domain-progress-line ' + (d.status === 'active' ? 'is-complete' : '') }),
+                  el('div', { class: 'domain-progress-step ' + (d.sslStatus === 'active' ? 'is-complete' : failed ? 'is-failed' : 'is-current') },
+                    el('span', { class: 'domain-step-dot' }, d.sslStatus === 'active' ? '✓' : '2'),
+                    el('span', {}, 'HTTPS certificate')
+                  )
+                ),
+                el('p', { class: 'domain-card-detail' }, ready
+                  ? 'Your custom address is verified and ready to use.'
+                  : failed ? 'One or more checks need attention. Review the details below and refresh after making changes.'
+                  : 'Complete the DNS records below. EffDesk will automatically recheck your domain.'),
+                hdomains.dnsTarget ? el('section', { class: 'domain-dns-section' },
+                  el('div', { class: 'domain-section-heading' },
+                    el('strong', {}, 'DNS records'),
+                    el('span', {}, 'Add these at your domain provider')
+                  ),
+                  el('div', { class: 'domain-record domain-record-cname' },
+                    el('span', { class: 'domain-record-kind' }, 'Traffic · CNAME'),
+                    el('strong', { class: 'domain-record-name' }, d.hostname),
+                    el('code', { class: 'domain-record-value' }, hdomains.dnsTarget),
+                    el('span', { class: 'domain-record-help' }, 'Directs visitors to the EffDesk Help Center. Add this after verification and HTTPS are active.')
+                  ),
+                  dns.length ? el('div', { class: 'domain-validation-records' }, dns) : el('p', { class: 'domain-empty-hint' }, 'No TXT validation records are needed right now. Refresh status if Cloudflare is still checking your domain.')
+                ) : el('p', { class: 'msg err' }, 'The custom-domain DNS target is not configured yet.'),
+                d.verificationErrors && d.verificationErrors.length ? el('div', { class: 'domain-errors', role: 'alert' }, d.verificationErrors.join(' · ')) : null,
+                el('div', { class: 'domain-card-footer' },
+                  el('span', { class: 'domain-provider-state' }, 'Domain: ' + (d.cloudflareStatus || 'pending') + ' · TLS: ' + (d.cloudflareSslStatus || 'pending')),
+                  el('div', { class: 'domain-card-actions' },
+                    el('button', { type: 'button', class: 'btn l sm', onclick: function () { api('custom-domain-refresh', { id: d.id }).then(function (r) { if (!r.ok) return noteFrom(r); hdomains = null; draw(); say('Domain status refreshed.'); }); } }, '↻ Refresh'),
+                    el('button', { type: 'button', class: 'btn l sm', onclick: function () { if (root.confirm && !root.confirm('Remove ' + d.hostname + '? This also removes its Cloudflare hostname and certificate.')) return; api('custom-domain-delete', { id: d.id }).then(function (r) { if (!r.ok) return noteFrom(r); hdomains = null; draw(); say('Custom domain removed. The standard EffDesk address remains available.'); }); } }, 'Remove')
+                  )
                 )
               );
             });
-            body.appendChild(el('div', { class: 'domain-settings mlist', 'data-custom-domains': '1' },
-              el('h3', {}, 'Custom domain'),
-              el('p', { class: 'm' }, 'Give customers a branded Help Center address. Their standard ' + slug + '.effdesk.com address remains available. Add a hostname such as help.example.com; do not enter a URL.'),
+            body.appendChild(el('div', { class: 'domain-settings', 'data-custom-domains': '1' },
+              el('div', { class: 'domain-settings-heading' }, el('div', {}, el('span', { class: 'domain-eyebrow' }, 'HELP CENTER · DOMAINS'), el('h3', {}, 'Your branded domain'), el('p', { class: 'm' }, 'Give customers a familiar, on-brand place to get support. Your standard ' + slug + '.effdesk.com address always stays available.')), el('span', { class: 'domain-heading-mark', 'aria-hidden': 'true' }, '✦')),
+              el('p', { class: 'domain-input-label' }, 'Connect a domain you own'),
               hdomains.error ? el('p', { class: 'msg err', role: 'alert' }, hdomains.error) : null,
               !hdomains.configured ? el('p', { class: 'msg' }, 'Custom-domain provisioning is not configured yet. EffDesk must finish the Cloudflare SaaS connection before domains can be added.') : null,
-              hdomains.configured ? el('div', { class: 'bar' }, domainInput, el('button', { type: 'button', class: 'btn', onclick: function () { if (!domainInput.value.trim()) return say('Enter a hostname first.', true); api('custom-domain-add', { hostname: domainInput.value.trim() }).then(function (r) { if (!r.ok) return noteFrom(r); hdomains = null; draw(); say('Domain registered. Add the DNS records shown below, then refresh its status.'); }); } }, 'Add domain')) : null,
-              domainRows.length ? el('div', { class: 'mlist' }, domainRows) : el('p', { class: 'm' }, 'No custom domains are registered. Customers can continue using the standard EffDesk address.')
+              hdomains.configured ? el('div', { class: 'domain-add-row' }, domainInput, el('button', { type: 'button', class: 'btn', onclick: function () { if (!domainInput.value.trim()) return say('Enter a hostname first.', true); api('custom-domain-add', { hostname: domainInput.value.trim() }).then(function (r) { if (!r.ok) return noteFrom(r); hdomains = null; draw(); say('Domain registered. Add the DNS records shown below, then refresh its status.'); }); } }, 'Add domain')) : null,
+              domainRows.length ? el('div', { class: 'domain-card-list' }, domainRows) : el('div', { class: 'domain-empty' }, el('strong', {}, 'No custom domains yet'), el('span', {}, 'Add a domain above whenever you are ready. Your Help Center remains available at ' + slug + '.effdesk.com.'))
             ));
           }
         }
