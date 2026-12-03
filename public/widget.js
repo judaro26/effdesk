@@ -11,7 +11,7 @@
     if (!cfg || !cfg.enabled) return;
     var btn = document.createElement('button'), frame = null, open = false, lastPage = '';
     btn.type = 'button'; btn.setAttribute('aria-label', cfg.title || 'Chat with us'); btn.setAttribute('aria-expanded', 'false'); btn.textContent = '💬';
-    btn.style.cssText = 'position:fixed;right:20px;bottom:20px;width:56px;height:56px;border-radius:50%;border:0;background:' + (cfg.color || '#1f73b7') + ';color:#fff;font-size:26px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.25);z-index:2147483646';
+    btn.style.cssText = 'position:fixed;right:20px;bottom:20px;width:58px;height:58px;border-radius:19px;border:1px solid rgba(255,255,255,.3);background:' + (cfg.color || '#1f73b7') + ';color:#fff;font-size:25px;cursor:pointer;box-shadow:0 8px 24px rgba(5,35,40,.28);transition:transform .16s ease,box-shadow .16s ease;z-index:2147483646';
     // on a phone the open chat fills the screen and the button becomes a close button in the corner; otherwise it is a panel above the button
     var small = function () { return window.matchMedia && window.matchMedia('(max-width:520px)').matches; };
     var BTN = btn.style.cssText;
@@ -19,9 +19,9 @@
       if (!frame) return;
       if (open && small()) {
         frame.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;height:100dvh;border:0;border-radius:0;background:#fff;z-index:2147483647;display:block';
-        btn.style.cssText = BTN + ';right:12px;top:calc(12px + env(safe-area-inset-top));bottom:auto;width:44px;height:44px;font-size:20px;z-index:2147483647';
+        btn.style.cssText = BTN + ';right:12px;top:calc(12px + env(safe-area-inset-top));bottom:auto;width:44px;height:44px;border-radius:14px;font-size:19px;z-index:2147483647';
       } else {
-        frame.style.cssText = 'position:fixed;right:20px;bottom:88px;width:360px;max-width:calc(100vw - 24px);height:520px;max-height:calc(100vh - 110px);border:0;border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,.3);background:#fff;z-index:2147483647;display:' + (open ? 'block' : 'none');
+        frame.style.cssText = 'position:fixed;right:20px;bottom:88px;width:380px;max-width:calc(100vw - 24px);height:560px;max-height:calc(100vh - 110px);border:1px solid rgba(20,45,54,.12);border-radius:18px;box-shadow:0 18px 54px rgba(5,35,40,.24);background:#fff;z-index:2147483647;display:' + (open ? 'block' : 'none');
         btn.style.cssText = BTN + (small() ? ';right:16px;bottom:calc(16px + env(safe-area-inset-bottom))' : '');
       }
     }
@@ -52,7 +52,7 @@
       open = !open;
       if (!frame) {
         frame = document.createElement('iframe'); frame.title = cfg.title || 'Chat'; frame.setAttribute('allow', 'geolocation'); var pageUrl = ''; try { var page = new URL(window.location.href); page.search = ''; page.hash = ''; pageUrl = page.href.slice(0, 2000); } catch (e) { pageUrl = window.location.origin; } frame.src = origin + '/chat.html?org=' + encodeURIComponent(org) + '&page=' + encodeURIComponent(pageUrl) + '&pageTitle=' + encodeURIComponent(String(document.title || '').slice(0, 200));
-        frame.style.cssText = 'position:fixed;right:20px;bottom:88px;width:360px;max-width:calc(100vw - 24px);height:520px;max-height:calc(100vh - 110px);border:0;border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,.3);background:#fff;z-index:2147483647';
+        frame.style.cssText = 'position:fixed;right:20px;bottom:88px;width:380px;max-width:calc(100vw - 24px);height:560px;max-height:calc(100vh - 110px);border:1px solid rgba(20,45,54,.12);border-radius:18px;box-shadow:0 18px 54px rgba(5,35,40,.24);background:#fff;z-index:2147483647';
         frame.addEventListener('load', function () { lastPage = ''; sendPageContext(); });
         document.body.appendChild(frame);
       }
