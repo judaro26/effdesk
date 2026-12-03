@@ -224,10 +224,10 @@ export async function handleInbound(pool, env, email) {
     if (r.ok) return { ok: true, action: 'replied', number, reopened: r.reopened, orgId, messageRowId: r.messageRowId, summary: body };
     if (!r.closed) return { dropped: 'no-ticket' };
     const f = await createTicket(pool, orgId, null, { subject: `Re: ${subject}`.slice(0, 200), body, htmlBody, requesterEmail: from.email, requesterName: from.name, channel: 'email', messageId: email.messageId });
-    return f.ok ? { ok: true, action: 'followup', number: f.ticket.number, orgId, messageRowId: f.messageRowId } : { dropped: 'invalid' };
+    return f.ok ? { ok: true, action: 'followup', number: f.ticket.number, orgId, messageRowId: f.messageRowId } : f.code === 'MONTHLY_TICKET_LIMIT' ? { dropped: 'monthly-ticket-limit', code: f.code, error: f.error, status: f.status, orgId } : { dropped: 'invalid' };
   }
   const t = await createTicket(pool, orgId, null, { subject, body, htmlBody, requesterEmail: from.email, requesterName: from.name, channel: 'email', messageId: email.messageId });
-  return t.ok ? { ok: true, action: 'created', number: t.ticket.number, orgId, messageRowId: t.messageRowId } : { dropped: 'invalid' };
+  return t.ok ? { ok: true, action: 'created', number: t.ticket.number, orgId, messageRowId: t.messageRowId } : t.code === 'MONTHLY_TICKET_LIMIT' ? { dropped: 'monthly-ticket-limit', code: t.code, error: t.error, status: t.status, orgId } : { dropped: 'invalid' };
 }
 
 // Resend signs webhooks with Svix: svix-id, svix-timestamp and svix-signature ("v1,<base64 hmac of id.timestamp.body>"); the secret is "whsec_" + base64
