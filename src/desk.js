@@ -45,6 +45,18 @@ export const saveTicketSidebarLayout = (pool, orgId, actor, input) => withOrg(po
 });
 
 // ---------- followers ----------
+export const setTicketFollowers = (pool, orgId, actor, number, userIds) => withOrg(pool, orgId, async c => {
+  const t = await ticketRow(c, orgId, number); if (!t) return fail('No such ticket.', 404);
+  if (!Array.isArray(userIds) || userIds.length > 25) return fail('Choose up to 25 followers.');
+  const ids = [...new Set(userIds.map(v => String(v || '').trim()).filter(Boolean))];
+  const members = ids.length ? (await c.query('select m."userId" id, u.name, u.email from member m join "user" u on u.id=m."userId" where m."organizationId"=$1 and m."userId"=any($2::text[])', [orgId, ids])).rows : [];
+  if (members.length !== ids.length) return fail('One or more selected followers are not members of this workspace.', 400);
+  await c.query('delete from ticket_followers where org_id=$1 and ticket_id=$2', [orgId, t.id]);
+  if (ids.length) await c.query('insert into ticket_followers (org_id,ticket_id,user_id) select $1,$2,unnest($3::text[]) on conflict do nothing', [orgId, t.id, ids]);
+  await logEvent(c, orgId, t.id, who(actor), 'followers', ids.length ? 'Updated ticket followers' : 'Removed all ticket followers');
+  return { ok: true, followers: members };
+});
+
 export const follow = (pool, orgId, actor, number, on) => withOrg(pool, orgId, async c => {
   const t = await ticketRow(c, orgId, number); if (!t) return fail('No such ticket.', 404);
   if (on) await c.query('insert into ticket_followers (org_id, ticket_id, user_id) values ($1,$2,$3) on conflict do nothing', [orgId, t.id, actor.id]);
