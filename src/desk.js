@@ -27,6 +27,23 @@ export const deleteQueue = (pool, orgId, id) => withOrg(pool, orgId, async c => 
 // ---------- labels (the tags in use, for suggestions) ----------
 export const labelsInUse = (pool, orgId) => withOrg(pool, orgId, async c => ({ ok: true, labels: (await c.query('select t as name, count(*)::int n from tickets, unnest(tags) t where org_id = $1 group by t order by n desc, t limit 200', [orgId])).rows }));
 
+// ---------- workspace ticket sidebar layout ----------
+const DEFAULT_TICKET_SIDEBAR_FIELDS = ['requester','assignee','priority','status','type','queue','client','tags','cc','followers','created','updated'];
+export const getTicketSidebarLayout = (pool, orgId) => withOrg(pool, orgId, async c => {
+  const row = (await c.query('select fields from workspace_ticket_sidebar_layout where org_id = $1', [orgId])).rows[0];
+  const fields = Array.isArray(row?.fields) ? row.fields.filter((v, i, a) => typeof v === 'string' && a.indexOf(v) === i) : DEFAULT_TICKET_SIDEBAR_FIELDS;
+  return { ok: true, ticketSidebarFields: fields.length ? fields : DEFAULT_TICKET_SIDEBAR_FIELDS };
+});
+export const saveTicketSidebarLayout = (pool, orgId, actor, input) => withOrg(pool, orgId, async c => {
+  if (!Array.isArray(input.fields) || input.fields.length > 40) return fail('Choose a valid ticket sidebar layout.');
+  const defs = (await c.query('select key from custom_fields where org_id = $1', [orgId])).rows;
+  const allowed = new Set([...DEFAULT_TICKET_SIDEBAR_FIELDS, ...defs.map(f => 'custom:' + f.key)]);
+  const fields = [...new Set(input.fields.filter(k => typeof k === 'string' && allowed.has(k)))];
+  if (!fields.length || !fields.includes('requester')) return fail('Keep Requester in the ticket sidebar.');
+  await c.query('insert into workspace_ticket_sidebar_layout (org_id, fields, updated_by, updated_at) values ($1,$2,$3,now()) on conflict (org_id) do update set fields=excluded.fields, updated_by=excluded.updated_by, updated_at=now()', [orgId, JSON.stringify(fields), actor.id]);
+  return { ok: true, ticketSidebarFields: fields };
+});
+
 // ---------- followers ----------
 export const follow = (pool, orgId, actor, number, on) => withOrg(pool, orgId, async c => {
   const t = await ticketRow(c, orgId, number); if (!t) return fail('No such ticket.', 404);
