@@ -107,10 +107,10 @@ export async function addCustomDomain(pool, orgId, hostname, { env = process.env
   }
   let cloudflareHostnameId = '';
   try {
-    const org = (await pool.query('select slug from "organization" where id=$1', [orgId])).rows[0];
+    // Workspace routing is resolved through EffDesk's private hostname registry.
+    // Cloudflare custom_metadata is an Enterprise add-on and is not required here.
     const result = await api(env, '', { method: 'POST', body: JSON.stringify({
       hostname: host,
-      custom_metadata: { effdesk_org_id: orgId, effdesk_workspace: String(org?.slug || '') },
       ssl: { method: 'txt', type: 'dv', bundle_method: 'ubiquitous', settings: { min_tls_version: '1.2', http2: 'on', tls_1_3: 'on' } }
     }) }, fetchFn);
     cloudflareHostnameId = clean(result?.id, 80);
