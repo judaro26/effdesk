@@ -1866,19 +1866,25 @@
       var dl = el('datalist', { id: 'dl-labels' }, labels.filter(function (l) { return (t.tags || []).indexOf(l.name) < 0; }).map(function (l) { return el('option', { value: l.name }); }));
       var cc = el('input', { 'aria-label': 'CC', value: (t.cc || []).join(', '), placeholder: 'Add people to copy on replies' }); cc.addEventListener('change', function () { update({ cc: cc.value }); });
       var mergeBox = el('input', { 'aria-label': 'Merge into ticket number', placeholder: 'Merge into #', inputmode: 'numeric', maxlength: '9' });
+      var sidebarProp = function (key) {
+        if (key === 'requester') return prop('Requester', el('div', {}, who));
+        if (key === 'assignee') return prop('Assignee', sel('Assignee', t.assignee_id || '', [['', 'Unassigned']].concat(agents.map(function (a) { return [a.id, a.name || a.email]; })), function (v) { update({ assigneeId: v || null }); }));
+        if (key === 'priority') return prop('Priority', el('div', {}, sel('Priority', t.priority, [['low', 'Low'], ['normal', 'Normal'], ['high', 'High'], ['urgent', 'Urgent']], function (v) { update({ priority: v }); }), t.priority === 'low' || t.priority === 'normal' ? el('button', { type: 'button', class: 'btn l sm', 'data-escalate': '1', onclick: function () { update({ priority: 'high' }); } }, 'Escalate to high') : null));
+        if (key === 'status') return prop('Status', sel('Status', statusValue(t), statusOpts(), function (v) { update(statusPatch(v)); }));
+        if (key === 'type') return prop('Type', sel('Type', t.type || 'question', [['question', 'Question'], ['incident', 'Incident'], ['problem', 'Problem'], ['task', 'Task']], function (v) { update({ type: v }); }));
+        if (key === 'queue') return prop('Queue', has('queues') ? sel('Queue', t.queue_id ? String(t.queue_id) : '', [['', 'No queue']].concat(queues.map(function (q) { return [String(q.id), q.name]; })), function (v) { update({ queueId: v || null }); }) : lock('queues'));
+        if (key === 'client') return prop('Client', has('clients') ? sel('Client', t.client_id ? String(t.client_id) : '', [['', 'No client']].concat(clients.map(function (k) { return [String(k.id), k.name]; })), function (v) { update({ clientId: v || null }); }) : lock('clients'));
+        if (key === 'tags') return prop('Labels', el('div', {}, el('div', { class: 'chips' }, (t.tags || []).map(function (g) { return el('span', { class: 'chip', 'data-label': g }, g, el('button', { type: 'button', 'aria-label': 'Remove the label ' + g, onclick: function () { update({ tags: (t.tags || []).filter(function (y) { return y !== g; }) }); } }, '×')); })), lab, dl));
+        if (key === 'cc') return prop('CC', cc);
+        if (key === 'followers') return prop('Followers', el('div', {}, (x.followers || []).map(function (f) { return el('div', { class: 'm' }, f.name || f.email); }), el('button', { type: 'button', class: 'btn l sm', 'data-follow': '1', onclick: function () { act('follow', { on: !x.following }); } }, x.following ? 'Stop following' : 'Follow ticket')));
+        if (key === 'created') return prop('Created', el('div', {}, when(t.created_at)));
+        if (key === 'updated') return prop('Last update', el('div', {}, ago(t.updated_at)));
+        if (key.indexOf('custom:') === 0 && has('custom_fields')) { var fd = fields.filter(function (f) { return f.key === key.slice(7); })[0]; if (fd) return prop(fd.label, fieldInput(fd, (t.custom || {})[fd.key])); }
+        return null;
+      };
+      var sidebarKeys = Array.isArray(ticketSidebarFields) ? ticketSidebarFields : ['requester','assignee','priority','status','type','queue','client','tags','cc','followers','created','updated'];
       var props = el('aside', { class: 'col props', 'aria-label': 'Ticket properties' },
-        prop('Requester', el('div', {}, who)),
-        prop('Assignee', sel('Assignee', t.assignee_id || '', [['', 'Unassigned']].concat(agents.map(function (a) { return [a.id, a.name || a.email]; })), function (v) { update({ assigneeId: v || null }); })),
-        prop('Priority', el('div', {}, sel('Priority', t.priority, [['low', 'Low'], ['normal', 'Normal'], ['high', 'High'], ['urgent', 'Urgent']], function (v) { update({ priority: v }); }), t.priority === 'low' || t.priority === 'normal' ? el('button', { type: 'button', class: 'btn l sm', 'data-escalate': '1', onclick: function () { update({ priority: 'high' }); } }, 'Escalate to high') : null)),
-        prop('Status', sel('Status', statusValue(t), statusOpts(), function (v) { update(statusPatch(v)); })),
-        has('custom_fields') ? fields.map(function (f) { return prop(f.label, fieldInput(f, (t.custom || {})[f.key])); }) : null,
-        prop('Type', sel('Type', t.type || 'question', [['question', 'Question'], ['incident', 'Incident'], ['problem', 'Problem'], ['task', 'Task']], function (v) { update({ type: v }); })),
-        prop('Queue', has('queues') ? sel('Queue', t.queue_id ? String(t.queue_id) : '', [['', 'No queue']].concat(queues.map(function (q) { return [String(q.id), q.name]; })), function (v) { update({ queueId: v || null }); }) : lock('queues')),
-        prop('Client', has('clients') ? sel('Client', t.client_id ? String(t.client_id) : '', [['', 'No client']].concat(clients.map(function (k) { return [String(k.id), k.name]; })), function (v) { update({ clientId: v || null }); }) : lock('clients')),
-        prop('Labels', el('div', {}, el('div', { class: 'chips' }, (t.tags || []).map(function (g) { return el('span', { class: 'chip', 'data-label': g }, g, el('button', { type: 'button', 'aria-label': 'Remove the label ' + g, onclick: function () { update({ tags: (t.tags || []).filter(function (y) { return y !== g; }) }); } }, '×')); })), lab, dl)),
-        prop('CC', cc),
-        prop('Follow', el('button', { type: 'button', class: 'btn l sm', 'data-follow': '1', onclick: function () { act('follow', { on: !x.following }); } }, x.following ? 'Following · stop' : 'Follow this ticket')),
-        prop('Requested', el('div', {}, when(t.created_at))), prop('Last update', el('div', {}, ago(t.updated_at))),
+        sidebarKeys.map(sidebarProp).filter(Boolean),
         prop('Merge', mergeArmed ? el('div', {}, el('div', { class: 'm' }, 'Merge #' + t.number + ' into #' + mergeArmed + '? The messages move over and this ticket is closed. This cannot be undone.'), el('button', { type: 'button', class: 'btn sm', 'data-merge-confirm': '1', onclick: function () { var into = mergeArmed; act('merge', { into: into }, 'Merged into #' + into + '.'); } }, 'Yes, merge'), ' ', el('button', { type: 'button', class: 'btn l sm', onclick: function () { mergeArmed = false; draw(); } }, 'Cancel')) : el('div', {}, mergeBox, el('button', { type: 'button', class: 'btn l sm', 'data-merge': '1', onclick: function () { var v = Number(String(mergeBox.value).replace('#', '')); if (!v || v === t.number) return say('Enter the number of another ticket.', true); mergeArmed = v; draw(); } }, 'Merge into…'))));
       // Local search/date filtering for the currently loaded conversation and timeline.
       var conversationItemMatches = function (item) {
