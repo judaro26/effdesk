@@ -36,7 +36,7 @@ const publicRow = (row, target) => ({
   dnsTarget: target || '', createdAt: row.created_at, updatedAt: row.updated_at,
   lastCheckedAt: row.last_checked_at
 });
-const configured = env => !!(env.CLOUDFLARE_API_TOKEN && env.CLOUDFLARE_ZONE_ID && env.PORTAL_CUSTOM_HOSTNAME_TARGET);
+const configured = env => !!(String(env.CLOUDFLARE_API_TOKEN || '').trim() && String(env.CLOUDFLARE_ZONE_ID || '').trim() && String(env.PORTAL_CUSTOM_HOSTNAME_TARGET || '').trim());
 const api = async (env, path, options = {}, fetchFn = fetch) => {
   const response = await fetchFn('https://api.cloudflare.com/client/v4/zones/' + encodeURIComponent(env.CLOUDFLARE_ZONE_ID) + '/custom_hostnames' + path, {
     ...options, headers: { Authorization: 'Bearer ' + env.CLOUDFLARE_API_TOKEN, 'Content-Type': 'application/json', ...(options.headers || {}) }
@@ -105,6 +105,7 @@ export async function addCustomDomain(pool, orgId, hostname, { env = process.env
   } catch (e) {
     if (e.code === '23505') return fail('That hostname is already registered.'); throw e;
   }
+  let cloudflareHostnameId = '';
   try {
     const org = (await pool.query('select slug from "organization" where id=$1', [orgId])).rows[0];
     const result = await api(env, '', { method: 'POST', body: JSON.stringify({
@@ -112,6 +113,8 @@ export async function addCustomDomain(pool, orgId, hostname, { env = process.env
       custom_metadata: { effdesk_org_id: orgId, effdesk_workspace: String(org?.slug || '') },
       ssl: { method: 'txt', type: 'dv', bundle_method: 'ubiquitous', settings: { min_tls_version: '1.2', http2: 'on', tls_1_3: 'on' } }
     }) }, fetchFn);
+    cloudflareHostnameId = clean(result?.id, 80);
+    if (!cloudflareHostnameId) throw new Error('Cloudflare did not return a hostname ID.');
     const s = snapshot(result);
     await withOrg(pool, orgId, async c => c.query(
       `update help_custom_domains set cloudflare_hostname_id=$3,status=$4,ssl_status=$5,
@@ -124,6 +127,7 @@ export async function addCustomDomain(pool, orgId, hostname, { env = process.env
     const row = await byId(pool, orgId, id);
     return { ok: true, domain: publicRow(row, env.PORTAL_CUSTOM_HOSTNAME_TARGET) };
   } catch (e) {
+    if (cloudflareHostnameId) { try { await api(env, '/' + encodeURIComponent(cloudflareHostnameId), { method: 'DELETE' }, fetchFn); } catch { /* retain the local failure and surface the original provisioning error */ } }
     await withOrg(pool, orgId, async c => c.query(
       `update help_custom_domains set status='failed',cloudflare_status='failed',
        verification_errors=$3::jsonb,updated_at=now() where org_id=$1 and id=$2`,
