@@ -1876,7 +1876,20 @@
         if (key === 'client') return prop('Client', has('clients') ? sel('Client', t.client_id ? String(t.client_id) : '', [['', 'No client']].concat(clients.map(function (k) { return [String(k.id), k.name]; })), function (v) { update({ clientId: v || null }); }) : lock('clients'));
         if (key === 'tags') return prop('Labels', el('div', {}, el('div', { class: 'chips' }, (t.tags || []).map(function (g) { return el('span', { class: 'chip', 'data-label': g }, g, el('button', { type: 'button', 'aria-label': 'Remove the label ' + g, onclick: function () { update({ tags: (t.tags || []).filter(function (y) { return y !== g; }) }); } }, '×')); })), lab, dl));
         if (key === 'cc') return prop('CC', cc);
-        if (key === 'followers') return prop('Followers', el('div', {}, (x.followers || []).map(function (f) { return el('div', { class: 'm' }, f.name || f.email); }), el('button', { type: 'button', class: 'btn l sm', 'data-follow': '1', onclick: function () { act('follow', { on: !x.following }); } }, x.following ? 'Stop following' : 'Follow ticket')));
+        if (key === 'followers') {
+          var followerIds = (x.followers || []).map(function (f) { return String(f.user_id); });
+          var followerPick = sel('Add follower', '', [['', 'Add a team member…']].concat(agents.filter(function (a) { return followerIds.indexOf(String(a.id)) < 0; }).map(function (a) { return [String(a.id), a.name || a.email]; })), function (v) { followerPick.value = v; });
+          var saveFollowers = function (ids) {
+            api('ticket-followers-save', { number: t.number, userIds: ids }).then(function (r) {
+              if (!r.ok) return say(r.body.error || 'Could not update followers.', true);
+              api('get', { number: t.number }).then(function (fresh) { if (!fresh.ok || !current || current.ticket.number !== t.number) return; current.extras = fresh.body.extras || current.extras; draw(); say('Ticket followers updated.'); });
+            });
+          };
+          return prop('Followers', el('div', {},
+            (x.followers || []).map(function (f) { return el('div', { class: 'mitem' }, el('span', { class: 'grow' }, f.name || f.email), el('button', { type: 'button', class: 'btn l sm', 'aria-label': 'Remove follower ' + (f.name || f.email), onclick: function () { saveFollowers(followerIds.filter(function (id) { return id !== String(f.user_id); })); } }, 'Remove')); }),
+            el('div', { class: 'bar' }, followerPick, el('button', { type: 'button', class: 'btn l sm', disabled: agents.length === followerIds.length || !agents.length, onclick: function () { if (!followerPick.value) return; saveFollowers(followerIds.concat(followerPick.value)); } }, 'Add')),
+            el('button', { type: 'button', class: 'btn l sm', 'data-follow': '1', onclick: function () { act('follow', { on: !x.following }); } }, x.following ? 'Stop following' : 'Follow ticket')));
+        }
         if (key === 'created') return prop('Created', el('div', {}, when(t.created_at)));
         if (key === 'updated') return prop('Last update', el('div', {}, ago(t.updated_at)));
         if (key.indexOf('custom:') === 0 && has('custom_fields')) { var fd = fields.filter(function (f) { return f.key === key.slice(7); })[0]; if (fd) return prop(fd.label, fieldInput(fd, (t.custom || {})[fd.key])); }
