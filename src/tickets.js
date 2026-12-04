@@ -315,8 +315,8 @@ export async function addRequesterMessage(pool, orgId, number, { body, htmlBody,
     const permanentlyClosed = t.status === 'closed' && cfg.permanentCloseEnabled !== false && t.closed_at && Date.now() - new Date(t.closed_at).getTime() >= (Number(cfg.permanentCloseDays) || 30) * 86400000;
     if (permanentlyClosed) {
       if (messageId) {
-        const prior = (await c.query('select t.number,t.id from ticket_messages m join tickets t on t.org_id=m.org_id and t.id=m.ticket_id where m.org_id=$1 and m.message_id=$2 limit 1', [orgId, clean(messageId,300)])).rows[0];
-        if (prior) return { ok:true, followup:true, duplicate:true, number:prior.number, messageRowId:null };
+        const prior = (await c.query('select t.number,t.id,m.id as message_row_id from ticket_messages m join tickets t on t.org_id=m.org_id and t.id=m.ticket_id where m.org_id=$1 and m.message_id=$2 limit 1', [orgId, clean(messageId,300)])).rows[0];
+        if (prior) return { ok:true, followup:true, duplicate:true, number:prior.number, messageRowId:prior.message_row_id };
       }
       const policy = { closedReplyAssignment:'main_queue', closedReplyAssigneeFallback:'main_queue', ...(cfg || {}) };
       const routeMode = ['original_assignee','main_queue','specific_queue'].includes(policy.closedReplyAssignment) ? policy.closedReplyAssignment : 'main_queue';
