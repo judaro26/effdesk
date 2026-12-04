@@ -144,12 +144,35 @@ export async function agentInbox(pool, orgId, input = {}) {
     where.push(view==='history'?"cc.status in ('solved','closed')":"(cc.status in ('open','pending','on_hold') or (cc.status='closed' and exists(select 1 from chat_events ended where ended.org_id=cc.org_id and ended.conversation_id=cc.id and ended.kind='visitor_ended')))");
     if(view==='waiting')where.push("cc.assignee_id is null and cc.status <> 'closed'");
     if(view==='mine'){args.push(String(input.agentId||''));where.push('cc.assignee_id=$'+args.length);}
-    if(q){args.push('%'+q.replace(/[\\%_]/g,'\\$&')+'%');where.push('(lower(cc.requester_name) like $'+args.length+' or lower(cc.requester_email) like $'+args.length+' or lower(cc.subject) like $'+args.length+')');}
+    if(q){args.push('%'+q.replace(/[\\%_]/g,'\\\\$&')+'%');where.push('(lower(cc.requester_name) like $'+args.length+' or lower(cc.requester_email) like $'+args.length+' or lower(cc.subject) like $'+args.length+')');}
     if(view==='needs-reply')where.push("cc.status <> 'closed' and latest_message.kind='requester'");
     const offset=Math.max(0,Math.min(parseInt(input.offset,10)||0,1000000));
-    const rows=(await c.query(`select cc.chat_number as number,cc.id,cc.subject,cc.status,cc.assignee_id,cc.requester_name,cc.requester_email,cc.created_at,cc.updated_at,cc.solved_at,cc.closed_at,
-      exists(select 1 from chat_events e where e.org_id=cc.org_id and e.conversation_id=cc.id and e.kind='visitor_ended') as visitor_ended,
-      latest_message.kind as chat_last_public_message_kind,u.name as assignee_name,u.email as assignee_email
+    // The inbox previously issued a page query and a separate aggregate query
+    // inside the same tenant transaction. On Neon, each additional SQL round trip
+    // adds network latency while the transaction holds a pooled connection.
+    // Return the page and its counters from one statement without changing the
+    // tenant-scoped transaction, filters, ordering, or response contract.
+    const latest="select cm.kind from chat_messages cm where cm.org_id=cc.org_id and cm.conversation_id=cc.id and cm.kind in ('requester','agent') order by cm.created_at desc,cm.id desc limit 1";
+    const result=await c.query(`with conversation_counts as (
+      select count(*) filter(where cc.status in ('open','pending','on_hold'))::int total,
+        count(*) filter(where cc.status in ('open','pending','on_hold') and cc.assignee_id is null)::int waiting,
+        count(*) filter(where cc.status in ('open','pending','on_hold') and cc.assignee_id is not null)::int assigned,
+        count(*) filter(where cc.status in ('open','pending','on_hold') and cc.assignee_id is not null and (${latest})='requester')::int needs_reply,
+        count(*) filter(where cc.status='solved')::int solved,
+        count(*) filter(where cc.status='closed')::int closed,
+        count(*) filter(where cc.assignee_id=$${args.length+1} and cc.status in ('open','pending','on_hold'))::int active
+      from chat_conversations cc where cc.org_id=$1
+    ),
+    page as materialized (
+      select cc.chat_number as number,cc.id,cc.subject,cc.status,cc.assignee_id,cc.requester_name,cc.requester_email,cc.created_at,cc.updated_at,cc.solved_at,cc.closed_at,
+        exists(select 1 from chat_events e where e.org_id=cc.org_id and e.conversation_id=cc.id and e.kind='visitor_ended') as visitor_ended,
+        latest_message.kind as chat_last_public_message_kind,u.name as assignee_name,u.email as assignee_email,
+        row_number() over(order by
+          case when cc.status in ('open','pending','on_hold') and cc.assignee_id is null then 0 else 1 end,
+          case when cc.status in ('open','pending','on_hold') and cc.assignee_id is null then cc.created_at end asc nulls last,
+          case when cc.status in ('open','pending','on_hold') and cc.assignee_id is not null and latest_message.kind='requester' then 0 else 1 end,
+          cc.updated_at desc,cc.id desc
+        ) as page_order
       from chat_conversations cc
       left join lateral (
         select cm.kind from chat_messages cm
@@ -158,32 +181,28 @@ export async function agentInbox(pool, orgId, input = {}) {
       ) latest_message on true
       left join "user" u on u.id=cc.assignee_id
       where ${where.join(' and ')}
-      order by case when cc.status in ('open','pending','on_hold') and cc.assignee_id is null then 0 else 1 end,
+      order by
+        case when cc.status in ('open','pending','on_hold') and cc.assignee_id is null then 0 else 1 end,
         case when cc.status in ('open','pending','on_hold') and cc.assignee_id is null then cc.created_at end asc nulls last,
         case when cc.status in ('open','pending','on_hold') and cc.assignee_id is not null and latest_message.kind='requester' then 0 else 1 end,
-        cc.updated_at desc,cc.id desc limit $${args.length+1} offset $${args.length+2}`,[...args,limit+1,offset])).rows;
-    const hasMore=rows.length>limit;if(hasMore)rows.pop();
-    const latest="select cm.kind from chat_messages cm where cm.org_id=cc.org_id and cm.conversation_id=cc.id and cm.kind in ('requester','agent') order by cm.created_at desc,cm.id desc limit 1";
-    const metadata=(await c.query(`with conversation_counts as (
-      select count(*) filter(where cc.status in ('open','pending','on_hold'))::int total,
-        count(*) filter(where cc.status in ('open','pending','on_hold') and cc.assignee_id is null)::int waiting,
-        count(*) filter(where cc.status in ('open','pending','on_hold') and cc.assignee_id is not null)::int assigned,
-        count(*) filter(where cc.status in ('open','pending','on_hold') and cc.assignee_id is not null and (${latest})='requester')::int needs_reply,
-        count(*) filter(where cc.status='solved')::int solved,
-        count(*) filter(where cc.status='closed')::int closed,
-        count(*) filter(where cc.assignee_id=$2 and cc.status in ('open','pending','on_hold'))::int active
-      from chat_conversations cc where cc.org_id=$1
+        cc.updated_at desc,cc.id desc
+      limit $${args.length+2} offset $${args.length+3}
     )
-    select conversation_counts.*,
+    select p.number,p.id,p.subject,p.status,p.assignee_id,p.requester_name,p.requester_email,p.created_at,p.updated_at,p.solved_at,p.closed_at,
+      p.visitor_ended,p.chat_last_public_message_kind,p.assignee_name,p.assignee_email,p.page_order,
+      conversation_counts.total,conversation_counts.waiting,conversation_counts.assigned,conversation_counts.needs_reply,
+      conversation_counts.solved,conversation_counts.closed,conversation_counts.active,
       coalesce((select max_concurrent from chat_settings where org_id=$1),3)::int max_concurrent
-    from conversation_counts`,
-      [orgId,String(input.agentId||'')])).rows[0]||{};
+    from conversation_counts left join page p on true
+    order by p.page_order nulls last`,[...args,String(input.agentId||''),limit+1,offset]);
+    const rows=result.rows.filter(row=>row.id!=null);
+    const hasMore=rows.length>limit;if(hasMore)rows.pop();
+    const metadata=result.rows[0]||{};
     const max=Math.max(1,Math.min(10,Number(metadata.max_concurrent)||3));
     const active=input.agentId?Number(metadata.active||0):0;
-    return{ok:true,tickets:rows.map(r=>({...r,number:Number(r.number),id:Number(r.id)})),counts:{total:Number(metadata.total||0),waiting:Number(metadata.waiting||0),assigned:Number(metadata.assigned||0),needsReply:Number(metadata.needs_reply||0),solved:Number(metadata.solved||0),closed:Number(metadata.closed||0)},capacity:{active,max,remaining:Math.max(0,max-active)},page:{limit,offset,hasMore,nextCursor:null}};
+    return{ok:true,tickets:rows.map(({page_order,total,waiting,assigned,needs_reply,solved,closed,active,max_concurrent,...r})=>({...r,number:Number(r.number),id:Number(r.id)})),counts:{total:Number(metadata.total||0),waiting:Number(metadata.waiting||0),assigned:Number(metadata.assigned||0),needsReply:Number(metadata.needs_reply||0),solved:Number(metadata.solved||0),closed:Number(metadata.closed||0)},capacity:{active,max,remaining:Math.max(0,max-active)},page:{limit,offset,hasMore,nextCursor:null}};
   });
 }
-
 // Lightweight notification feed over independent chat messages.
 export async function heartbeatChatPresence(pool,orgId,actor,number,typing=false){
  return withOrg(pool,orgId,async c=>{
