@@ -379,3 +379,144 @@
   :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .contact-list-row,
   :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .company-record-card{transition:none}
 }
+
+
+/* Workspace management refresh — presentation only, default/classic theme. */
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.mgr{
+  max-width:none;width:100%;padding:clamp(16px,2.2vw,30px);align-items:stretch;gap:18px
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.mgr>h2{
+  margin:0;color:#20383f;font-size:26px;font-weight:760;letter-spacing:-.045em
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mgrid{
+  grid-template-columns:252px minmax(0,1fr);gap:18px;align-items:start
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mnav{
+  top:14px;gap:13px;padding:13px;border:1px solid #e2e9eb;border-radius:16px;
+  background:linear-gradient(180deg,#fff,#f9fbfb);box-shadow:0 5px 18px rgba(20,45,54,.045)
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mgroup{
+  padding-bottom:9px;border-bottom:1px solid #edf1f2
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mgroup:last-child{padding-bottom:0;border-bottom:0}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mgh{
+  display:flex;align-items:center;justify-content:space-between;width:100%;padding:5px 9px 8px;
+  border:0;background:transparent;color:#829197;font-size:9px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;cursor:pointer
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mgh:hover{color:#425960}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mgh .chev{font-size:12px;color:#a0adb1}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mnav-i{
+  min-height:37px;padding:8px 10px;border:1px solid transparent;border-radius:9px;
+  color:#4b6269;font-size:12px;font-weight:560;transition:background .15s,border-color .15s,color .15s
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mnav-i:hover{
+  border-color:#e8edef;background:#f3f7f7;color:#20383f
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mnav-i[aria-current=true]{
+  border-color:#f0c4b8;background:#fff1ec;color:#9d4c38;font-weight:740;
+  box-shadow:inset 3px 0 0 #ed7658
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mnav-i[aria-current=true] .mplan{
+  background:#f7d9d0;color:#944632
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mplan{
+  padding:3px 7px;border:1px solid #e8edef;border-radius:999px;background:#f4f7f8;
+  color:#77888e;font-size:9px;font-weight:750
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain{
+  min-height:420px;padding:clamp(18px,2.4vw,30px);gap:13px;border:1px solid #e1e9eb;
+  border-radius:17px;background:#fff;box-shadow:0 5px 20px rgba(20,45,54,.045)
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .mback{
+  align-self:flex-start;padding:5px 9px;border:1px solid #e7edef;border-radius:8px;
+  background:#f8fafb;color:#647980;font-size:11px;font-weight:650
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .mback:hover{
+  border-color:#efb6a7;background:#fff5f1;color:#9d4c38
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .mtitle{
+  margin:2px 0 0;color:#20383f;font-size:25px;font-weight:760;letter-spacing:-.04em
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .mdesc{
+  max-width:760px;margin:0 0 9px;color:#71838a;font-size:12px;line-height:1.65
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain h3{
+  color:#20383f;font-size:15px;font-weight:740;letter-spacing:-.02em
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .pcard,
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .mlist,
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .sandbox-create-card,
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .sandbox-existing{
+  border-color:#e5ebed;border-radius:13px
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .pcard{
+  padding:17px;background:#fbfcfc
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .mitem{
+  min-height:55px;padding:11px 10px;border:1px solid #e8edef;border-radius:10px;
+  background:#fff;margin:7px 0;transition:border-color .15s,background .15s
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .mitem:hover{
+  border-color:#efc4b8;background:#fffaf8
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .bar{
+  gap:9px;align-items:center
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain :is(input:not([type=checkbox]):not([type=radio]):not([type=color]),select,textarea){
+  min-height:39px;border:1px solid #e1e8ea;border-radius:9px;background:#f8fafb;color:#20383f;font-size:12px
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain textarea{min-height:96px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain :is(input,select,textarea):focus-visible{
+  outline:0;border-color:#ed7658;background:#fff;box-shadow:0 0 0 3px rgba(237,118,88,.12)
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .btn{
+  min-height:36px;border-radius:9px;font-size:11px;font-weight:700
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .btn:not(.l){
+  border-color:#d96c50;background:#ed7658;color:#fff
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .btn:not(.l):hover{background:#d96549}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .btn.l{
+  border-color:#e2e9eb;background:#fff;color:#526970
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .btn.l:hover{
+  border-color:#efb6a7;background:#fff5f1;color:#9d4c38
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .m,
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain p.m{
+  color:#788a90;font-size:11px;line-height:1.65
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .chip{
+  border-color:#e3eaec;background:#f3f6f7;color:#657980
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .themes{max-width:100%;gap:12px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .theme{
+  border:1px solid #e3eaec;border-radius:13px;box-shadow:none
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .theme[aria-pressed=true]{
+  border:2px solid #ed7658;box-shadow:0 0 0 3px rgba(237,118,88,.1)
+}
+@media(max-width:900px){
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.mgr{padding:16px}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mgrid{grid-template-columns:1fr;gap:12px}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mnav{
+    position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:10px
+  }
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mgroup{
+    display:block;min-width:0;padding:0;border:0
+  }
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mgh{font-size:8px}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mnav-i{width:100%;font-size:11px}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain{padding:18px}
+}
+@media(max-width:560px){
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mnav{grid-template-columns:1fr}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mnav-i{min-height:40px}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain{padding:14px}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .mitem{align-items:flex-start;flex-wrap:wrap}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .mitem .acts{width:100%;justify-content:flex-end}
+}
+@media(prefers-reduced-motion:reduce){
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .mitem,
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mnav-i{transition:none}
+}
