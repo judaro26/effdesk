@@ -8,6 +8,7 @@ import { makeAuth } from '../src/auth.js';
 import { makeMailer } from '../src/email.js';
 import { tickets } from '../src/handlers.js';
 import { recordTicketView, addRequesterMessage } from '../src/tickets.js';
+import { saveLifecyclePolicy } from '../src/ticket-lifecycle.js';
 
 const SECRET = crypto.randomBytes(32).toString('base64'), PW = 'correct horse battery';
 const { url } = await freshDb('tickets'); await migrate(url);
@@ -129,13 +130,13 @@ check('an agent can create a follow-up ticket linked to a permanently closed par
 // Closed-ticket customer replies follow the tenant's routing policy, with tenant-safe queue validation.
 const q1 = (await pool.query("insert into queues(org_id,name) values($1,'Lifecycle Follow-ups') returning id",[acme.id])).rows[0].id;
 const q2 = (await pool.query("insert into queues(org_id,name) values($1,'Beta Private Queue') returning id",[beta.id])).rows[0].id;
-const badQueuePolicy = await call(olivia,{orgId:acme.id,action:'lifecycle-save',policy:{permanentCloseEnabled:true,permanentCloseDays:30,closedReplyAssignment:'specific_queue',closedReplyQueueId:q2}});
+const badQueuePolicy = await saveLifecyclePolicy(pool,acme.id,{permanentCloseEnabled:true,permanentCloseDays:30,closedReplyAssignment:'specific_queue',closedReplyQueueId:q2},olivia.user.id);
 check('lifecycle policy refuses a queue belonging to another organization',badQueuePolicy.status===400 && /belong to this workspace/.test(badQueuePolicy.body.error));
 let parent = await call(olivia,{orgId:acme.id,action:'create',subject:'Closed ticket routing test',body:'Original request',requesterName:'Tina Tenant',requesterEmail:'tenant@example.com'});
 const parentNo = parent.body.ticket.number;
 await call(olivia,{orgId:acme.id,action:'update',number:parentNo,patch:{assigneeId:ann.user.id,status:'closed'}});
 await pool.query("update tickets set closed_at=now()-interval '31 days' where org_id=$1 and number=$2",[acme.id,parentNo]);
-await call(olivia,{orgId:acme.id,action:'lifecycle-save',policy:{permanentCloseEnabled:true,permanentCloseDays:30,closedReplyAssignment:'specific_queue',closedReplyQueueId:q1}});
+await saveLifecyclePolicy(pool,acme.id,{permanentCloseEnabled:true,permanentCloseDays:30,closedReplyAssignment:'specific_queue',closedReplyQueueId:q1},olivia.user.id);
 let follow = await addRequesterMessage(pool,acme.id,parentNo,{body:'Customer returned after closure',authorName:'Tina Tenant',messageId:'<followup-specific@acme.test>'});
 let routed = (await pool.query("select f.number,f.queue_id,f.assignee_id,f.lifecycle_parent_ticket_id,m.body,m.message_id from tickets f join ticket_messages m on m.org_id=f.org_id and m.ticket_id=f.id where f.org_id=$1 and f.lifecycle_parent_ticket_id=(select id from tickets where org_id=$1 and number=$2)",[acme.id,parentNo])).rows[0];
 check('a permanently closed customer reply creates a linked follow-up in the configured queue and preserves its message',follow.ok && follow.followup && Number(routed.queue_id)===Number(q1) && routed.assignee_id===null && routed.body==='Customer returned after closure' && routed.message_id==='<followup-specific@acme.test>');
@@ -146,7 +147,7 @@ parent = await call(olivia,{orgId:acme.id,action:'create',subject:'Original assi
 const assignedParentNo = parent.body.ticket.number;
 await call(olivia,{orgId:acme.id,action:'update',number:assignedParentNo,patch:{assigneeId:ann.user.id,status:'closed'}});
 await pool.query("update tickets set closed_at=now()-interval '31 days' where org_id=$1 and number=$2",[acme.id,assignedParentNo]);
-await call(olivia,{orgId:acme.id,action:'lifecycle-save',policy:{permanentCloseEnabled:true,permanentCloseDays:30,closedReplyAssignment:'original_assignee',closedReplyAssigneeFallback:'specific_queue',closedReplyFallbackQueueId:q1}});
+await saveLifecyclePolicy(pool,acme.id,{permanentCloseEnabled:true,permanentCloseDays:30,closedReplyAssignment:'original_assignee',closedReplyAssigneeFallback:'specific_queue',closedReplyFallbackQueueId:q1},olivia.user.id);
 const assignedFollow = await addRequesterMessage(pool,acme.id,assignedParentNo,{body:'Please continue with Ann',authorName:'Tina Tenant',messageId:'<followup-assignee@acme.test>'});
 const assignedRow = (await pool.query("select f.assignee_id,f.queue_id from tickets f where f.org_id=$1 and f.lifecycle_parent_ticket_id=(select id from tickets where org_id=$1 and number=$2)",[acme.id,assignedParentNo])).rows[0];
 check('follow-up routing can preserve the original eligible assignee',assignedFollow.ok && assignedRow.assignee_id===ann.user.id && assignedRow.queue_id===null);
