@@ -23,9 +23,9 @@ export function normalizeLifecycle(input = {}) {
     reopenEnabled: c.reopenEnabled === true, reopenAfterDays: bounded(c.reopenAfterDays, DEFAULT_LIFECYCLE.reopenAfterDays, 1, 365),
     permanentCloseEnabled: c.permanentCloseEnabled === true, permanentCloseDays: bounded(c.permanentCloseDays, DEFAULT_LIFECYCLE.permanentCloseDays, 1, 3650),
     closedReplyAssignment: ['original_assignee','main_queue','specific_queue'].includes(c.closedReplyAssignment) ? c.closedReplyAssignment : DEFAULT_LIFECYCLE.closedReplyAssignment,
-    closedReplyQueueId: Number.isSafeInteger(Number(c.closedReplyQueueId)) && Number(c.closedReplyQueueId) > 0 ? Number(c.closedReplyQueueId) : null,
+    closedReplyQueueId: c.closedReplyAssignment === 'specific_queue' && Number.isSafeInteger(Number(c.closedReplyQueueId)) && Number(c.closedReplyQueueId) > 0 ? Number(c.closedReplyQueueId) : null,
     closedReplyAssigneeFallback: ['main_queue','specific_queue','auto_assign','unassigned'].includes(c.closedReplyAssigneeFallback) ? c.closedReplyAssigneeFallback : DEFAULT_LIFECYCLE.closedReplyAssigneeFallback,
-    closedReplyFallbackQueueId: Number.isSafeInteger(Number(c.closedReplyFallbackQueueId)) && Number(c.closedReplyFallbackQueueId) > 0 ? Number(c.closedReplyFallbackQueueId) : null
+    closedReplyFallbackQueueId: c.closedReplyAssigneeFallback === 'specific_queue' && Number.isSafeInteger(Number(c.closedReplyFallbackQueueId)) && Number(c.closedReplyFallbackQueueId) > 0 ? Number(c.closedReplyFallbackQueueId) : null
   };
   return out;
 }
