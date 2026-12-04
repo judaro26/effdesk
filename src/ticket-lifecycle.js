@@ -9,7 +9,9 @@ export const DEFAULT_LIFECYCLE = Object.freeze({
   customerReminderEnabled: false, customerReminderHours: 48, customerReminderRepeatHours: 72,
   agentReminderEnabled: false, agentReminderHours: 24, agentReminderRepeatHours: 48,
   reopenEnabled: false, reopenAfterDays: 14,
-  permanentCloseEnabled: false, permanentCloseDays: 30
+  permanentCloseEnabled: false, permanentCloseDays: 30,
+  closedReplyAssignment: 'main_queue', closedReplyQueueId: null,
+  closedReplyAssigneeFallback: 'main_queue', closedReplyFallbackQueueId: null
 });
 const bounded = (v, fallback, min, max) => Number.isInteger(Number(v)) && Number(v) >= min && Number(v) <= max ? Number(v) : fallback;
 export function normalizeLifecycle(input = {}) {
@@ -19,20 +21,32 @@ export function normalizeLifecycle(input = {}) {
     customerReminderEnabled: c.customerReminderEnabled === true, customerReminderHours: bounded(c.customerReminderHours, DEFAULT_LIFECYCLE.customerReminderHours, 1, 8760), customerReminderRepeatHours: bounded(c.customerReminderRepeatHours, DEFAULT_LIFECYCLE.customerReminderRepeatHours, 1, 8760),
     agentReminderEnabled: c.agentReminderEnabled === true, agentReminderHours: bounded(c.agentReminderHours, DEFAULT_LIFECYCLE.agentReminderHours, 1, 8760), agentReminderRepeatHours: bounded(c.agentReminderRepeatHours, DEFAULT_LIFECYCLE.agentReminderRepeatHours, 1, 8760),
     reopenEnabled: c.reopenEnabled === true, reopenAfterDays: bounded(c.reopenAfterDays, DEFAULT_LIFECYCLE.reopenAfterDays, 1, 365),
-    permanentCloseEnabled: c.permanentCloseEnabled === true, permanentCloseDays: bounded(c.permanentCloseDays, DEFAULT_LIFECYCLE.permanentCloseDays, 1, 3650)
+    permanentCloseEnabled: c.permanentCloseEnabled === true, permanentCloseDays: bounded(c.permanentCloseDays, DEFAULT_LIFECYCLE.permanentCloseDays, 1, 3650),
+    closedReplyAssignment: ['original_assignee','main_queue','specific_queue'].includes(c.closedReplyAssignment) ? c.closedReplyAssignment : DEFAULT_LIFECYCLE.closedReplyAssignment,
+    closedReplyQueueId: Number.isSafeInteger(Number(c.closedReplyQueueId)) && Number(c.closedReplyQueueId) > 0 ? Number(c.closedReplyQueueId) : null,
+    closedReplyAssigneeFallback: ['main_queue','specific_queue','auto_assign','unassigned'].includes(c.closedReplyAssigneeFallback) ? c.closedReplyAssigneeFallback : DEFAULT_LIFECYCLE.closedReplyAssigneeFallback,
+    closedReplyFallbackQueueId: Number.isSafeInteger(Number(c.closedReplyFallbackQueueId)) && Number(c.closedReplyFallbackQueueId) > 0 ? Number(c.closedReplyFallbackQueueId) : null
   };
   return out;
 }
 export async function getLifecyclePolicy(pool, orgId) {
   return withOrg(pool, orgId, async c => {
     const row = (await c.query('select config, updated_at from ticket_lifecycle_policies where org_id=$1', [orgId])).rows[0];
-    return { ok: true, policy: { ...DEFAULT_LIFECYCLE, ...(row?.config || {}) }, updatedAt: row?.updated_at || null };
+    const queues = (await c.query('select id, name from queues where org_id=$1 order by lower(name)', [orgId])).rows;
+    return { ok: true, policy: normalizeLifecycle(row?.config || {}), queues, updatedAt: row?.updated_at || null };
   });
 }
 export async function saveLifecyclePolicy(pool, orgId, input, actorId) {
   const policy = normalizeLifecycle(input);
   if (policy.error) return { ok: false, status: 400, error: policy.error };
   return withOrg(pool, orgId, async c => {
+    const queueIds = [policy.closedReplyQueueId, policy.closedReplyFallbackQueueId].filter(Boolean);
+    if (queueIds.length) {
+      const valid = (await c.query('select id from queues where org_id=$1 and id=any($2::bigint[])', [orgId, queueIds])).rows.map(x => Number(x.id));
+      if (valid.length !== new Set(queueIds).size) return { ok:false, status:400, error:'Choose queues that belong to this workspace.' };
+    }
+    if (policy.closedReplyAssignment === 'specific_queue' && !policy.closedReplyQueueId) return { ok:false, status:400, error:'Choose the queue for closed-ticket follow-ups.' };
+    if (policy.closedReplyAssigneeFallback === 'specific_queue' && !policy.closedReplyFallbackQueueId) return { ok:false, status:400, error:'Choose the fallback queue for unavailable assignees.' };
     await c.query('insert into ticket_lifecycle_policies(org_id,config,updated_by,updated_at) values($1,$2,$3,now()) on conflict(org_id) do update set config=excluded.config,updated_by=excluded.updated_by,updated_at=now()', [orgId, JSON.stringify(policy), actorId || null]);
     return { ok: true, policy };
   });
