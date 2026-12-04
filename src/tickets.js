@@ -350,9 +350,9 @@ export async function addRequesterMessage(pool, orgId, number, { body, htmlBody,
         values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id,number`,[orgId,next,clean('Follow-up: '+t.subject,200),t.priority,t.channel,t.requester_name,t.requester_email,t.tags,t.client_id,t.id,queueId,assigneeId])).rows[0];
       await logEvent(c,orgId,follow.id,clean(authorName,100)||t.requester_email,'created','Follow-up to permanently closed ticket #'+t.number);
       if (assigneeId) await logEvent(c,orgId,follow.id,'Routing','assigned',routeDetail);
-      else if (routeMode === 'original_assignee' && policy.closedReplyAssigneeFallback === 'auto_assign') {
+      else if (routeMode === 'main_queue' || (routeMode === 'original_assignee' && policy.closedReplyAssigneeFallback === 'main_queue') || (routeMode === 'original_assignee' && policy.closedReplyAssigneeFallback === 'auto_assign')) {
         const assigned = await autoAssign(c,orgId,follow.id);
-        if (assigned) { await c.query('update tickets set assignee_id=$3 where org_id=$1 and id=$2',[orgId,follow.id,assigned.id]); routeDetail += ' · assigned to '+assigned.name; }
+        if (assigned) { await c.query('update tickets set assignee_id=$3 where org_id=$1 and id=$2',[orgId,follow.id,assigned.id]); routeDetail += ' · automatically assigned to '+assigned.name; }
       }
       await logEvent(c,orgId,follow.id,'Routing','follow_up_routed',routeDetail);
       await logEvent(c,orgId,t.id,'Ticket lifecycle automation','follow_up_created','New follow-up ticket #'+next+' created after permanent closure');
