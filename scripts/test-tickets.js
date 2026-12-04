@@ -131,7 +131,7 @@ check('an agent can create a follow-up ticket linked to a permanently closed par
 const q1 = (await pool.query("insert into queues(org_id,name) values($1,'Lifecycle Follow-ups') returning id",[acme.id])).rows[0].id;
 const q2 = (await pool.query("insert into queues(org_id,name) values($1,'Beta Private Queue') returning id",[beta.id])).rows[0].id;
 const badQueuePolicy = await saveLifecyclePolicy(pool,acme.id,{permanentCloseEnabled:true,permanentCloseDays:30,closedReplyAssignment:'specific_queue',closedReplyQueueId:q2},olivia.user.id);
-check('lifecycle policy refuses a queue belonging to another organization',badQueuePolicy.status===400 && /belong to this workspace/.test(badQueuePolicy.body.error));
+check('lifecycle policy refuses a queue belonging to another organization',badQueuePolicy.ok===false && badQueuePolicy.status===400 && /belong to this workspace/.test(badQueuePolicy.error));
 let parent = await call(olivia,{orgId:acme.id,action:'create',subject:'Closed ticket routing test',body:'Original request',requesterName:'Tina Tenant',requesterEmail:'tenant@example.com'});
 const parentNo = parent.body.ticket.number;
 await call(olivia,{orgId:acme.id,action:'update',number:parentNo,patch:{assigneeId:ann.user.id,status:'closed'}});
