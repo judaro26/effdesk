@@ -23,3 +23,22 @@ If the audit login cannot read PostgreSQL role or policy metadata in your Neon c
 - unapproved_gap means an unapproved table/policy gap; the workflow fails.
 
 A passing result is a metadata/configuration audit, not a penetration test or proof of full application-level authorization. Review every documented exception and separately validate tenant access paths in the application.
+
+## Runtime schema-visibility diagnostic
+
+The separate **Production runtime database login verification** workflow connects using
+`PRODUCTION_RUNTIME_DATABASE_URL` and validates the live runtime login directly.
+That secret must be the same pooled Neon connection target and role configured in the
+production Netlify `DATABASE_URL`; it must never contain the audit credential.
+
+The verifier reports the connected database, session role, server address, search path,
+database size, public/application table counts, and existence plus effective CRUD
+privileges for the Better Auth tables (`user`, `session`, `account`,
+`verification`, `twoFactor`, `organization`, `member`, `invitation`,
+`rateLimit`) and `error_events`.
+
+This diagnostic is read-only and uses a `BEGIN READ ONLY` transaction. It does not
+run migrations, create objects, grant privileges, or inspect customer rows. A failed
+schema check should be investigated against the reported database identity and catalog
+results before any production change. Do not use `npx auth migrate` as a diagnostic.
+
