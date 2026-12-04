@@ -4,6 +4,7 @@
 import { withOrg } from './db.js';
 export const PERMS = [
   { id: 'reply', label: 'Reply to customers and create tickets', actions: ['reply', 'create', 'whatsapp-template-send'] },
+  { id: 'lifecycle', label: 'Manage ticket lifecycle policies', actions: ['lifecycle-get', 'lifecycle-save'] },
   { id: 'status', label: 'Change status, priority, assignee and fields', actions: ['update'] },
   { id: 'bulk', label: 'Bulk actions', actions: ['bulk'] },
   { id: 'merge', label: 'Merge, link and use side conversations', actions: ['merge', 'link', 'unlink', 'problem-resolve', 'side-send', 'side-close'] },
