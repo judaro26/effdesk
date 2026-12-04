@@ -138,21 +138,20 @@ try {
   `);
 
   const migrationTablePrivilegeResult = await client.query(`
-    SELECT EXISTS (
-      SELECT 1
-      FROM pg_tables t
-      WHERE t.schemaname = 'public'
-        AND t.tablename = 'schema_migrations'
-        AND (
-          has_table_privilege(current_user, 'public.schema_migrations', 'SELECT')
-          OR has_table_privilege(current_user, 'public.schema_migrations', 'INSERT')
-          OR has_table_privilege(current_user, 'public.schema_migrations', 'UPDATE')
-          OR has_table_privilege(current_user, 'public.schema_migrations', 'DELETE')
-          OR has_table_privilege(current_user, 'public.schema_migrations', 'TRUNCATE')
-          OR has_table_privilege(current_user, 'public.schema_migrations', 'REFERENCES')
-          OR has_table_privilege(current_user, 'public.schema_migrations', 'TRIGGER')
-        )
-    ) AS has_runtime_access
+    SELECT COALESCE(bool_or(
+      has_table_privilege(current_user, migration.oid, 'SELECT')
+      OR has_table_privilege(current_user, migration.oid, 'INSERT')
+      OR has_table_privilege(current_user, migration.oid, 'UPDATE')
+      OR has_table_privilege(current_user, migration.oid, 'DELETE')
+      OR has_table_privilege(current_user, migration.oid, 'TRUNCATE')
+      OR has_table_privilege(current_user, migration.oid, 'REFERENCES')
+      OR has_table_privilege(current_user, migration.oid, 'TRIGGER')
+    ), false) AS has_runtime_access
+    FROM pg_class migration
+    JOIN pg_namespace schema ON schema.oid = migration.relnamespace
+    WHERE schema.nspname = 'public'
+      AND migration.relname = 'schema_migrations'
+      AND migration.relkind IN ('r', 'p')
   `);
 
   const identitySafe = identity.current_user === expectedRole
