@@ -40,6 +40,10 @@ try {
     SELECT current_user AS current_user,
       session_user AS session_user,
       current_database() AS current_database,
+      current_schema() AS current_schema,
+      current_setting('search_path') AS search_path,
+      inet_server_addr()::text AS server_address,
+      pg_size_pretty(pg_database_size(current_database())) AS database_size,
       current_setting('row_security') AS row_security,
       r.rolcanlogin, r.rolsuper, r.rolcreatedb, r.rolcreaterole,
       r.rolreplication, r.rolbypassrls, r.rolinherit
@@ -48,6 +52,43 @@ try {
   `);
   const identity = identityResult.rows[0];
   if (!identity) throw new Error('Connected role was not found in pg_roles.');
+
+  const catalogResult = await client.query(`
+    SELECT
+      (SELECT count(*)::int FROM pg_catalog.pg_tables
+        WHERE schemaname = 'public') AS public_table_count,
+      (SELECT count(*)::int FROM pg_catalog.pg_tables
+        WHERE schemaname NOT IN ('pg_catalog', 'information_schema')) AS application_table_count
+  `);
+
+  const requiredTableResult = await client.query(`
+    SELECT expected.table_name,
+      (actual.oid IS NOT NULL) AS exists,
+      CASE WHEN actual.oid IS NULL THEN false
+        ELSE has_table_privilege(current_user, actual.oid, 'SELECT') END AS can_select,
+      CASE WHEN actual.oid IS NULL THEN false
+        ELSE has_table_privilege(current_user, actual.oid, 'INSERT') END AS can_insert,
+      CASE WHEN actual.oid IS NULL THEN false
+        ELSE has_table_privilege(current_user, actual.oid, 'UPDATE') END AS can_update,
+      CASE WHEN actual.oid IS NULL THEN false
+        ELSE has_table_privilege(current_user, actual.oid, 'DELETE') END AS can_delete
+    FROM (VALUES
+      ('user'), ('session'), ('account'), ('verification'), ('twoFactor'),
+      ('organization'), ('member'), ('invitation'), ('rateLimit'), ('error_events')
+    ) AS expected(table_name)
+    LEFT JOIN pg_class actual
+      ON actual.relnamespace = 'public'::regnamespace
+      AND actual.relname = expected.table_name
+      AND actual.relkind IN ('r', 'p')
+    ORDER BY expected.table_name
+  `);
+
+  const catalog = catalogResult.rows[0];
+  const requiredTables = requiredTableResult.rows;
+  const authTables = requiredTables.filter(row => row.table_name !== 'error_events');
+  const authTablesPresent = authTables.every(row => row.exists);
+  const authTablesReadableAndWritable = authTables.every(row =>
+    row.can_select && row.can_insert && row.can_update && row.can_delete);
 
   const membershipResult = await client.query(`
     SELECT parent.rolname AS granted_role,
@@ -137,6 +178,11 @@ try {
 
   const report = {
     identity,
+    database_catalog: {
+      public_table_count: Number(catalog.public_table_count),
+      application_table_count: Number(catalog.application_table_count),
+      required_tables: requiredTables
+    },
     direct_role_memberships: membershipResult.rows,
     inherited_privileged_memberships: inheritedPrivilegedResult.rows,
     schema,
@@ -150,7 +196,9 @@ try {
       schema_usage_without_create: schema.can_use_schema && !schema.can_create_objects,
       runtime_owns_no_public_tables: Number(owned.tables_owned) === 0,
       schema_migrations_not_accessible_to_runtime: !migrationTableHasRuntimeAccess,
-      crud_grants_cover_all_application_tables: tablesAccessible
+      crud_grants_cover_all_application_tables: tablesAccessible,
+      better_auth_tables_present: authTablesPresent,
+      better_auth_tables_have_crud_privileges: authTablesReadableAndWritable
     }
   };
 
