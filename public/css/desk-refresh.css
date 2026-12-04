@@ -520,3 +520,111 @@
   :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mmain .mitem,
   :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .mnav-i{transition:none}
 }
+
+
+/* Reports and analytics refresh — visual-only; existing report data and controls remain unchanged. */
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats){
+  max-width:1680px;gap:18px;padding:clamp(18px,2.2vw,34px);align-items:stretch
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.bar{
+  min-height:62px;gap:12px;padding:0 0 15px;border-bottom:1px solid #e3e9eb
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.bar h2{
+  margin:0;color:#20383f;font-size:27px;font-weight:760;letter-spacing:-.045em
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.bar select{
+  min-height:39px;padding:8px 34px 8px 12px;border:1px solid #e1e8ea;border-radius:10px;background:#fff;color:#344d54;font-size:12px
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.bar .btn{
+  min-height:39px;padding:9px 14px;border:1px solid #e1e8ea;border-radius:10px;background:#fff;color:#526970;font-size:11px;font-weight:700
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.bar .btn:hover{
+  border-color:#efb6a7;background:#fff5f1;color:#9d4c38
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.stats{
+  grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:12px
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.stats .stat{
+  min-height:124px;padding:18px 19px;border:1px solid #e4eaec;border-radius:14px;background:linear-gradient(145deg,#fff 0%,#fbfcfc 100%);box-shadow:0 3px 12px rgba(20,45,54,.035)
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.stats .stat .sv{
+  margin-bottom:7px;color:#17343c;font-size:29px;font-weight:780;letter-spacing:-.05em;line-height:1.1
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.stats .stat .sl{
+  color:#4c646b;font-size:11px;font-weight:750;letter-spacing:.015em
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.stats .stat .m{
+  margin-top:7px;color:#849399;font-size:10px;line-height:1.5
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.rcard,
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-performance .rcard{
+  padding:19px 20px;border:1px solid #e4eaec;border-radius:15px;background:#fff;box-shadow:0 3px 12px rgba(20,45,54,.035)
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.rcard h3,
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-performance h3{
+  margin:0 0 4px;color:#20383f;font-size:15px;font-weight:740;letter-spacing:-.025em
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.rcard .chart{
+  height:190px;margin:18px 0 12px;padding:0 4px 2px;border-bottom:1px solid #e9eef0;gap:5px
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.rcard .chart .day{align-items:flex-end;gap:2px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.rcard .chart i{
+  min-width:2px;border-radius:5px 5px 1px 1px;opacity:.9;transition:opacity .15s ease
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.rcard .chart .day:hover i{opacity:1}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.rcard .chart i.c{background:#ed7658}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.rcard .chart i.s{background:#299b78}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.rcard .legend{
+  gap:7px;color:#75878d;font-size:10px;font-weight:600
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.rcard .legend .k{width:8px;height:8px;border-radius:3px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-performance{
+  display:flex;flex-direction:column;gap:13px;padding:19px;border:1px solid #dce8e9;border-radius:16px;
+  background:linear-gradient(145deg,#f5faf9 0%,#fff 70%);box-shadow:0 4px 16px rgba(20,45,54,.035)
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-performance>.bar{
+  align-items:flex-start;gap:12px
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-performance>.bar .m{
+  margin:5px 0 0;color:#788b90;font-size:11px;line-height:1.55
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-performance>.stats .stat{
+  min-height:105px;border-color:#e0e9e8;border-radius:12px;background:rgba(255,255,255,.9);box-shadow:none
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-performance>.stats .stat .sv{font-size:25px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .rgrid{
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .rgrid .rcard{min-width:0}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .rgrid .rcard h3{
+  padding-bottom:12px;border-bottom:1px solid #edf1f2
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .rgrid .hbar{
+  grid-template-columns:minmax(72px,120px) minmax(45px,1fr) 34px;gap:9px;margin:11px 0;font-size:11px
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .rgrid .hbar .hn{color:#526970;font-weight:600}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .rgrid .hbar .ht{height:8px;background:#edf2f3;border-radius:99px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .rgrid .hbar .hf{background:linear-gradient(90deg,#ed7658,#f4a18b);border-radius:99px}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .rgrid .hbar .hv{color:#536b72;font-size:10px;font-weight:750;font-variant-numeric:tabular-nums}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.m,
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats) .m{color:#819197}
+@media(max-width:760px){
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats){padding:16px 12px;gap:13px}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.bar{align-items:flex-start;flex-wrap:wrap}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.bar h2{width:100%;font-size:23px}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.stats .stat{min-height:110px;padding:13px}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.stats .stat .sv{font-size:24px}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.rcard{padding:15px}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.rcard .chart{height:145px;gap:2px}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-performance{padding:13px}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-performance>.stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .rgrid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:380px){
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.stats,
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .chat-performance>.stats{grid-template-columns:minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:reduce){
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .page.wide:has(>.stats)>.rcard .chart i{transition:none}
+}
