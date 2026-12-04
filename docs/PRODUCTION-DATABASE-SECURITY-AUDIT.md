@@ -28,10 +28,15 @@ A passing result is a metadata/configuration audit, not a penetration test or pr
 
 The separate **Production runtime database login verification** workflow connects using
 `PRODUCTION_RUNTIME_DATABASE_URL` and validates the live runtime login directly.
-That secret must be the same pooled Neon connection target and role configured in the
-production Netlify `DATABASE_URL`; it must never contain the audit credential.
+That secret must use the same Neon hostname, database, and runtime role configured in the
+production Netlify `DATABASE_URL`; it may use either the direct or pooled endpoint, but it
+must never contain the audit credential. Do not change the production endpoint merely to
+satisfy this verifier. For serverless runtime traffic, a pooled endpoint is generally
+preferable when the application is configured and tested to use it.
 
-The verifier reports the connected database, session role, server address, search path,
+The verifier accepts direct and pooled Neon endpoints, while still rejecting non-Neon hosts,
+non-production-looking database targets, and credentials other than `effdesk_runtime`.
+It reports the connected database, session role, server address, search path,
 database size, public/application table counts, and existence plus effective CRUD
 privileges for the Better Auth tables (`user`, `session`, `account`,
 `verification`, `twoFactor`, `organization`, `member`, `invitation`,
