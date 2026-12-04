@@ -308,17 +308,55 @@ export async function listAgents(pool, orgId) {
 export async function addRequesterMessage(pool, orgId, number, { body, htmlBody, authorName, messageId }) {
   const text = clean(body, 20000); if (!text) return fail('Empty message.');
   return withOrg(pool, orgId, async c => {
-    const t = (await c.query('select id, number, subject, status, closed_at, requester_email, requester_name, client_id, channel, priority, tags from tickets where org_id = $1 and number = $2 for update', [orgId, Number(number) || 0])).rows[0];
+    const t = (await c.query('select id, number, subject, status, closed_at, requester_email, requester_name, client_id, channel, priority, tags, assignee_id from tickets where org_id = $1 and number = $2 for update', [orgId, Number(number) || 0])).rows[0];
     if (!t) return fail('No such ticket.', 404);
     await ensureContact(c, orgId, { email: t.requester_email, name: t.requester_name || authorName, companyId: t.client_id });
     const cfg = (await c.query('select config from ticket_lifecycle_policies where org_id=$1', [orgId])).rows[0]?.config || {};
     const permanentlyClosed = t.status === 'closed' && cfg.permanentCloseEnabled !== false && t.closed_at && Date.now() - new Date(t.closed_at).getTime() >= (Number(cfg.permanentCloseDays) || 30) * 86400000;
     if (permanentlyClosed) {
+      if (messageId) {
+        const prior = (await c.query('select t.number,t.id,m.id as message_row_id from ticket_messages m join tickets t on t.org_id=m.org_id and t.id=m.ticket_id where m.org_id=$1 and m.message_id=$2 limit 1', [orgId, clean(messageId,300)])).rows[0];
+        if (prior) return { ok:true, followup:true, duplicate:true, number:prior.number, messageRowId:prior.message_row_id };
+      }
+      const policy = { closedReplyAssignment:'main_queue', closedReplyAssigneeFallback:'main_queue', ...(cfg || {}) };
+      const routeMode = ['original_assignee','main_queue','specific_queue'].includes(policy.closedReplyAssignment) ? policy.closedReplyAssignment : 'main_queue';
+      let queueId = null, assigneeId = null, useMainQueue = routeMode === 'main_queue', routeDetail = 'Sent to the main new-ticket queue';
+      const validQueue = async id => id ? (await c.query('select id from queues where org_id=$1 and id=$2',[orgId,id])).rows[0]?.id || null : null;
+      if (routeMode === 'specific_queue') {
+        queueId = await validQueue(Number(policy.closedReplyQueueId));
+        if (!queueId) { useMainQueue = true; routeDetail = 'Configured follow-up queue was unavailable; sent to the main new-ticket queue'; }
+        else routeDetail = 'Sent to queue #' + queueId + ' by lifecycle policy';
+      } else if (routeMode === 'original_assignee') {
+        const member = t.assignee_id ? (await c.query(`select m."userId" as id, m.role, cr.permissions, u.name, u.email
+          from member m join "user" u on u.id=m."userId"
+          left join member_custom_role mc on mc.org_id=$1 and mc.user_id=m."userId"
+          left join custom_roles cr on cr.org_id=$1 and cr.id=mc.role_id
+          where m."organizationId"=$1 and m."userId"=$2`, [orgId,t.assignee_id])).rows[0] : null;
+        const eligible = !!member && ['owner','admin','member'].includes(member.role) && !(member.role === 'member' && Array.isArray(member.permissions) && !member.permissions.includes('reply'));
+        if (eligible) { assigneeId = member.id; routeDetail = 'Returned to original assignee ' + (member.name || member.email); }
+        else {
+          const fallback = ['main_queue','specific_queue','auto_assign','unassigned'].includes(policy.closedReplyAssigneeFallback) ? policy.closedReplyAssigneeFallback : 'main_queue';
+          if (fallback === 'specific_queue') {
+            queueId = await validQueue(Number(policy.closedReplyFallbackQueueId));
+            if (!queueId) useMainQueue = true;
+            routeDetail = queueId ? 'Original assignee unavailable; sent to fallback queue #' + queueId : 'Original assignee and fallback queue unavailable; sent to main new-ticket queue';
+          } else if (fallback === 'auto_assign') {
+            useMainQueue = true;
+            routeDetail = 'Original assignee unavailable; used automatic assignment';
+          } else if (fallback === 'unassigned') routeDetail = 'Original assignee unavailable; left unassigned';
+          else { useMainQueue = true; routeDetail = 'Original assignee unavailable; sent to the main new-ticket queue'; }
+        }
+      }
       const next = (await c.query('insert into ticket_counters(org_id,last_number) values($1,1) on conflict(org_id) do update set last_number=ticket_counters.last_number+1 returning last_number',[orgId])).rows[0].last_number;
-      const follow = (await c.query(`insert into tickets(org_id,number,subject,priority,channel,requester_name,requester_email,tags,client_id,lifecycle_parent_ticket_id)
-        values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id,number`,[orgId,next,clean('Follow-up: '+t.subject,200),t.priority,t.channel,t.requester_name,t.requester_email,t.tags,t.client_id,t.id])).rows[0];
+      const follow = (await c.query(`insert into tickets(org_id,number,subject,priority,channel,requester_name,requester_email,tags,client_id,lifecycle_parent_ticket_id,queue_id,assignee_id)
+        values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id,number`,[orgId,next,clean('Follow-up: '+t.subject,200),t.priority,t.channel,t.requester_name,t.requester_email,t.tags,t.client_id,t.id,queueId,assigneeId])).rows[0];
       await logEvent(c,orgId,follow.id,clean(authorName,100)||t.requester_email,'created','Follow-up to permanently closed ticket #'+t.number);
-      const assigned = await autoAssign(c,orgId,follow.id); if (assigned) { await c.query('update tickets set assignee_id=$3 where org_id=$1 and id=$2',[orgId,follow.id,assigned.id]); await logEvent(c,orgId,follow.id,'Routing','assigned','Assigned to '+assigned.name+' automatically'); }
+      if (assigneeId) await logEvent(c,orgId,follow.id,'Routing','assigned',routeDetail);
+      else if (useMainQueue) {
+        const assigned = await autoAssign(c,orgId,follow.id);
+        if (assigned) { await c.query('update tickets set assignee_id=$3 where org_id=$1 and id=$2',[orgId,follow.id,assigned.id]); routeDetail += ' · automatically assigned to '+assigned.name; }
+      }
+      await logEvent(c,orgId,follow.id,'Routing','follow_up_routed',routeDetail);
       await logEvent(c,orgId,t.id,'Ticket lifecycle automation','follow_up_created','New follow-up ticket #'+next+' created after permanent closure');
       const mid=(await c.query('insert into ticket_messages(org_id,ticket_id,kind,author_name,body,message_id,html_body) values($1,$2,$3,$4,$5,$6,$7) returning id',[orgId,follow.id,'requester',clean(authorName,100),text,messageId?clean(messageId,300):null,String(htmlBody||'').slice(0,100000)||null])).rows[0].id;
       return { ok:true, followup:true, number:next, messageRowId:mid };
