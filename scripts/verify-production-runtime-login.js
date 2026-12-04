@@ -10,7 +10,6 @@ function validateUrl(value) {
     const database = decodeURIComponent(url.pathname.replace(/^\//, ''));
     return ['postgres:', 'postgresql:'].includes(url.protocol)
       && url.hostname.endsWith('.neon.tech')
-      && url.hostname.includes('-pooler')
       && !/staging|stage|test|dev|sandbox/i.test(url.hostname + database)
       && database === expectedDatabase
       && decodeURIComponent(url.username) === expectedRole
@@ -22,7 +21,7 @@ function validateUrl(value) {
 }
 
 if (!validateUrl(connectionString)) {
-  console.error('Refusing to connect: expected a credentialed pooled Neon production URL for effdesk_runtime on neondb.');
+  console.error('Refusing to connect: expected a credentialed Neon production URL (direct or pooled) for effdesk_runtime on neondb.');
   process.exit(1);
 }
 
