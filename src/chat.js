@@ -144,7 +144,7 @@ export async function agentInbox(pool, orgId, input = {}) {
     where.push(view==='history'?"cc.status in ('solved','closed')":"(cc.status in ('open','pending','on_hold') or (cc.status='closed' and exists(select 1 from chat_events ended where ended.org_id=cc.org_id and ended.conversation_id=cc.id and ended.kind='visitor_ended')))");
     if(view==='waiting')where.push("cc.assignee_id is null and cc.status <> 'closed'");
     if(view==='mine'){args.push(String(input.agentId||''));where.push('cc.assignee_id=$'+args.length);}
-    if(q){args.push('%'+q.replace(/[\\%_]/g,'\\q.replace(/[\\%_]/g,'\\\\$&')')+'%');where.push('(lower(cc.requester_name) like $'+args.length+' or lower(cc.requester_email) like $'+args.length+' or lower(cc.subject) like $'+args.length+')');}
+    if(q){args.push('%'+q.replace(/[\\%_]/g,'\\$&')+'%');where.push('(lower(cc.requester_name) like $'+args.length+' or lower(cc.requester_email) like $'+args.length+' or lower(cc.subject) like $'+args.length+')');}
     if(view==='needs-reply')where.push("cc.status <> 'closed' and latest_message.kind='requester'");
     const offset=Math.max(0,Math.min(parseInt(input.offset,10)||0,1000000));
     // The inbox previously issued a page query and a separate aggregate query
