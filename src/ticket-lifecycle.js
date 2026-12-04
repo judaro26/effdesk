@@ -25,7 +25,7 @@ export function normalizeLifecycle(input = {}) {
     closedReplyAssignment: ['original_assignee','main_queue','specific_queue'].includes(c.closedReplyAssignment) ? c.closedReplyAssignment : DEFAULT_LIFECYCLE.closedReplyAssignment,
     closedReplyQueueId: c.closedReplyAssignment === 'specific_queue' && Number.isSafeInteger(Number(c.closedReplyQueueId)) && Number(c.closedReplyQueueId) > 0 ? Number(c.closedReplyQueueId) : null,
     closedReplyAssigneeFallback: ['main_queue','specific_queue','auto_assign','unassigned'].includes(c.closedReplyAssigneeFallback) ? c.closedReplyAssigneeFallback : DEFAULT_LIFECYCLE.closedReplyAssigneeFallback,
-    closedReplyFallbackQueueId: c.closedReplyAssigneeFallback === 'specific_queue' && Number.isSafeInteger(Number(c.closedReplyFallbackQueueId)) && Number(c.closedReplyFallbackQueueId) > 0 ? Number(c.closedReplyFallbackQueueId) : null
+    closedReplyFallbackQueueId: c.closedReplyAssignment === 'original_assignee' && c.closedReplyAssigneeFallback === 'specific_queue' && Number.isSafeInteger(Number(c.closedReplyFallbackQueueId)) && Number(c.closedReplyFallbackQueueId) > 0 ? Number(c.closedReplyFallbackQueueId) : null
   };
   return out;
 }
