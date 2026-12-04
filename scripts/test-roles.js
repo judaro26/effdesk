@@ -43,7 +43,7 @@ check('a role is given to a full agent', (await A(olivia, 'role-assign', { userI
 check('a custom role without lifecycle permission cannot read or change lifecycle policies', (await A(bo, 'lifecycle-get')).status === 403 && (await A(bo, 'lifecycle-save', { policy: { permanentCloseEnabled: true, permanentCloseDays: 14 } })).status === 403);
 await A(olivia, 'role-save', { id: roleId, name: 'Tier 1', permissions: ['reply', 'labels', 'lifecycle'] });
 check('a lifecycle-enabled custom role can manage lifecycle policies but not event-based automations', (await A(bo, 'lifecycle-get')).status === 200 && (await A(bo, 'lifecycle-save', { policy: { permanentCloseEnabled: true, permanentCloseDays: 14 } })).status === 200 && (await A(bo, 'rules-list')).status === 403);
-check('init tells the desk what the agent may do', (await A(bo, 'init')).body.perms.join() === 'reply,labels' && (await A(bo, 'init')).body.customRole === 'Tier 1' && (await A(olivia, 'init')).body.perms === null);
+check('init tells the desk what the agent may do', (await A(bo, 'init')).body.perms.join() === 'reply,labels,lifecycle' && (await A(bo, 'init')).body.customRole === 'Tier 1' && (await A(olivia, 'init')).body.perms === null);
 check('the agent can do what the role allows', (await A(bo, 'reply', { number: T, body: 'On it' })).status === 200 && (await A(bo, 'labels', { number: T, add: ['x'] })).status !== 403);
 const asset = async (who, path, bytes = Buffer.from('not a real file')) => {
   const req = new Request('http://x' + path + '?org=' + encodeURIComponent(acme.id), { method: 'POST', headers: { cookie: who.cookie, 'content-type': 'application/octet-stream' }, body: bytes });
