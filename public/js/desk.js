@@ -2802,13 +2802,13 @@
         }
       } else if (manage === 'triggers') {
         if (!has('triggers')) body = lock('triggers');
-        else if (!isAdmin) body = guardAdmin;
-        else if (rules === null || lifecyclePolicy === null) {
-          if (rules === null && !rulesLoading) { rulesLoading = true; api('rules-list').then(function (r) { rulesLoading = false; rules = r.ok ? r.body.rules : []; draw(); }); }
-          if (lifecyclePolicy === null && !lifecyclePolicyLoading) { lifecyclePolicyLoading = true; api('lifecycle-get').then(function (r) { lifecyclePolicyLoading = false; lifecyclePolicy = r.ok ? r.body.policy : {autoCloseEnabled:false,autoCloseDays:4,customerReminderEnabled:false,customerReminderHours:48,customerReminderRepeatHours:72,agentReminderEnabled:false,agentReminderHours:24,agentReminderRepeatHours:48,reopenEnabled:false,reopenAfterDays:14,permanentCloseEnabled:false,permanentCloseDays:30}; draw(); }); }
+        else if ((isAdmin && rules === null) || lifecyclePolicy === null) {
+          if (isAdmin && rules === null && !rulesLoading) { rulesLoading = true; api('rules-list').then(function (r) { rulesLoading = false; rules = r.ok ? r.body.rules : []; draw(); }); }
+          if (lifecyclePolicy === null && !lifecyclePolicyLoading) { lifecyclePolicyLoading = true; api('lifecycle-get').then(function (r) { lifecyclePolicyLoading = false; lifecyclePolicy = r.ok ? r.body.policy : { _error: r.body.error || 'You do not have permission to manage ticket lifecycle policies.' }; draw(); }); }
           body = el('p', { class: 'm' }, 'Loading automation settings…');
         }
-        else if (rd) body = ruleEditor();
+        else if (lifecyclePolicy && lifecyclePolicy._error) body = el('div', { class: 'pcard', role: 'status' }, el('strong', {}, 'Permission required'), el('p', { class: 'm' }, lifecyclePolicy._error + ' Ask a workspace owner or admin to grant the “Manage ticket lifecycle policies” permission in Manage → Custom roles.'));
+        else if (rd && isAdmin) body = ruleEditor();
         else {
           var EVN = { created: 'a ticket is created', customer_reply: 'the customer replies', time: 'every hour, for idle tickets' };
           var lifeToggle = function (key,label,description) { var input=el('input',{type:'checkbox','aria-label':label}); input.checked=!!lifecyclePolicy[key]; input.addEventListener('change',function(){lifecyclePolicy[key]=input.checked;}); return el('div',{class:'mitem'},el('label',{class:'m'},input,' ',el('strong',{},label)),el('div',{class:'m'},description)); };
@@ -2821,11 +2821,12 @@
             el('div',{class:'bar',style:'flex-wrap:wrap;gap:12px'},lifeToggle('reopenEnabled','Reopen solved tickets after inactivity','Return an idle pending or on-hold ticket to open after the selected period.'),lifeNumber('reopenAfterDays','Reopen after (days)',1,365)),
             el('div',{class:'bar',style:'flex-wrap:wrap;gap:12px'},lifeToggle('permanentCloseEnabled','Permanently close old tickets','After the selected period, agents cannot reopen the ticket. Customer replies create a linked follow-up ticket.'),lifeNumber('permanentCloseDays','Lock after (days)',1,3650)),
             el('div',{class:'bar'},el('button',{type:'button',class:'btn',onclick:function(){api('lifecycle-save',{policy:lifecyclePolicy}).then(function(r){if(!r.ok)return say(r.body.error||'Could not save lifecycle policies.',true);lifecyclePolicy=r.body.policy;say('Ticket lifecycle policies saved.');});}},'Save lifecycle policies')));
-          body = el('div', { class: 'mlist' }, lifecyclePanel, el('p', { class: 'm' }, 'Event-based automations run when a ticket is created or a customer replies. Time-based rules and lifecycle policies are checked hourly.'),
-            rules.map(function (x) { return el('div', { class: 'mitem', 'data-rule': String(x.id) }, el('span', { class: 'grow' }, el('strong', {}, x.name), x.active ? '' : ' (off)', el('div', { class: 'm' }, 'When ' + EVN[x.event] + ' · ' + x.conditions.length + ' condition(s) · ' + x.actions.map(function (a) { return a.type.replace('_', ' '); }).join(', '))),
+          body = el('div', { class: 'mlist' }, lifecyclePanel,
+            isAdmin ? el('p', { class: 'm' }, 'Event-based automations run when a ticket is created or a customer replies. Time-based rules and lifecycle policies are checked hourly.') : el('p', { class: 'm' }, 'You can manage ticket lifecycle policies here. Event-based automation rules remain restricted to workspace owners and admins.'),
+            isAdmin ? rules.map(function (x) { return el('div', { class: 'mitem', 'data-rule': String(x.id) }, el('span', { class: 'grow' }, el('strong', {}, x.name), x.active ? '' : ' (off)', el('div', { class: 'm' }, 'When ' + EVN[x.event] + ' · ' + x.conditions.length + ' condition(s) · ' + x.actions.map(function (a) { return a.type.replace('_', ' '); }).join(', '))),
               el('button', { type: 'button', class: 'btn l sm', 'data-rule-edit': String(x.id), onclick: function () { rd = JSON.parse(JSON.stringify(x)); draw(); } }, 'Edit'),
-              el('button', { type: 'button', class: 'btn l sm', 'data-rule-delete': String(x.id), onclick: function () { api('rule-delete', { id: x.id }).then(function (r) { if (!r.ok) return say(r.body.error, true); rules = null; say('Rule deleted.'); }); } }, 'Delete')); }),
-            el('div', { class: 'bar' }, el('button', { type: 'button', class: 'btn', 'data-rule-new': '1', onclick: function () { rd = { name: '', event: 'created', conditions: [], actions: [], once: true, active: true }; draw(); } }, 'New automation')));
+              el('button', { type: 'button', class: 'btn l sm', 'data-rule-delete': String(x.id), onclick: function () { api('rule-delete', { id: x.id }).then(function (r) { if (!r.ok) return say(r.body.error, true); rules = null; say('Rule deleted.'); }); } }, 'Delete')); }) : null,
+            isAdmin ? el('div', { class: 'bar' }, el('button', { type: 'button', class: 'btn', 'data-rule-new': '1', onclick: function () { rd = { name: '', event: 'created', conditions: [], actions: [], once: true, active: true }; draw(); } }, 'New automation')) : null);
         }
       } else if (manage === 'team') {
         if (!isAdmin) body = guardAdmin;

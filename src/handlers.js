@@ -297,8 +297,8 @@ export async function tickets(req, { pool, auth, mailer, store, env = process.en
       await pool.query('insert into desk_prefs (user_id, theme, notify, avatar, chat_theme) values ($1, coalesce($2, \'classic\'), coalesce($3, true), $5, coalesce($6, \'classic\')) on conflict (user_id) do update set theme = coalesce($2, desk_prefs.theme), notify = coalesce($3, desk_prefs.notify), avatar = case when $4 then $5 else desk_prefs.avatar end, chat_theme = coalesce($6, desk_prefs.chat_theme), updated_at = now()', [actor.id, th ? th.id : null, typeof b.notify === 'boolean' ? b.notify : null, setAv, av, cth ? cth.id : null]);
       r = { ok: true, ...(th ? { theme: th.id } : {}), ...(cth ? { chatTheme: cth.id } : {}), ...(typeof b.notify === 'boolean' ? { notify: b.notify } : {}), ...(setAv ? { avatar: av } : {}) }; break;
     }
-    case 'lifecycle-get': if ((g = adminOnly() || need('triggers'))) return g; r = await getLifecyclePolicy(pool, orgId); break;
-    case 'lifecycle-save': if ((g = adminOnly() || need('triggers'))) return g; r = await saveLifecyclePolicy(pool, orgId, b.policy || {}, actor.id); break;
+    case 'lifecycle-get': if ((g = need('triggers'))) return g; r = await getLifecyclePolicy(pool, orgId); break;
+    case 'lifecycle-save': if ((g = need('triggers'))) return g; r = await saveLifecyclePolicy(pool, orgId, b.policy || {}, actor.id); break;
     case 'rules-list': if ((g = adminOnly() || need('triggers'))) return g; r = await listRules(pool, orgId); break;
     case 'rule-save': if ((g = adminOnly() || need('triggers'))) return g; r = await saveRule(pool, orgId, b); break;
     case 'rule-delete': if ((g = adminOnly() || need('triggers'))) return g; if (!(await deleteRule(pool, orgId, b.id))) return json(404, { error: 'No such rule.' }); r = { ok: true }; break;
