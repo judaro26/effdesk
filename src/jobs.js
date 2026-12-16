@@ -28,12 +28,21 @@ export async function claimJobs(pool, orgId, workerId = crypto.randomUUID(), { l
   const take = Math.max(1, Math.min(100, Number(limit) || 10));
   const current = new Date(now), leaseBefore = new Date(current.getTime() - Math.max(1000, Number(leaseMs) || 120000));
   return withOrg(pool, orgId, async db => {
-    await db.query(
-      "update background_jobs set status='failed', locked_at=null, locked_by=null, last_error=coalesce(last_error,'Worker lease expired after the final attempt'), updated_at=$2 where org_id=$1 and status='running' and locked_at <= $3 and attempts >= max_attempts",
-      [orgId, current.toISOString(), leaseBefore.toISOString()]
-    );
+    // Keep terminal lease cleanup and job claiming in one tenant-scoped SQL
+    // round trip. The expired CTE is deliberately independent of the due CTE:
+    // both operate on disjoint attempt ranges, so an exhausted lease is marked
+    // failed while eligible jobs are claimed atomically with SKIP LOCKED.
     const result = await db.query(
-      `with due as (
+      `with expired as (
+         update background_jobs
+         set status='failed', locked_at=null, locked_by=null,
+             last_error=coalesce(last_error,'Worker lease expired after the final attempt'),
+             updated_at=$2
+         where org_id=$1 and status='running'
+           and locked_at <= $3 and attempts >= max_attempts
+         returning id
+       ),
+       due as (
          select id from background_jobs
          where org_id=$1 and attempts < max_attempts
            and ((status='queued' and run_at <= $2) or (status='running' and locked_at <= $3))

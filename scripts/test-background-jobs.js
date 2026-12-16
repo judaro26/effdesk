@@ -57,6 +57,13 @@ const recovered = await claimJobs(pool, acme.id, workerB, { limit: 1, now: lease
 check('a live worker can extend its lease and prevent premature reclamation', oldLease.some(x => x.id === leased.id) && renewed && !prematureRecovery.some(x => x.id === leased.id));
 check('a stale worker cannot renew a reclaimed lease and cannot complete its job', recovered.some(x => x.id === leased.id) && !(await renewJobLease(pool, acme.id, leased.id, workerA)) && !(await completeJob(pool, acme.id, leased.id, workerA)) && await completeJob(pool, acme.id, leased.id, workerB));
 
+const exhausted = await enqueueJob(pool, acme.id, { type: 'test.lease.final', payload: {}, idempotencyKey: 'final-expired-lease', maxAttempts: 1 });
+const exhaustedStart = Date.now();
+const exhaustedClaim = await claimJobs(pool, acme.id, workerA, { limit: 1, now: exhaustedStart, leaseMs: 1000 });
+const exhaustedRecovery = await claimJobs(pool, acme.id, workerB, { limit: 1, now: exhaustedStart + 2000, leaseMs: 1000 });
+const exhaustedStatus = (await withOrg(pool, acme.id, db => db.query('select status,locked_at,locked_by,last_error from background_jobs where org_id=$1 and id=$2', [acme.id, exhausted.id]))).rows[0];
+check('an expired final-attempt lease is marked failed during the same claim pass and is not reclaimed', exhaustedClaim.some(x => x.id === exhausted.id) && !exhaustedRecovery.some(x => x.id === exhausted.id) && exhaustedStatus.status === 'failed' && exhaustedStatus.locked_at === null && exhaustedStatus.locked_by === null && !!exhaustedStatus.last_error);
+
 const tenantJob = await enqueueJob(pool, acme.id, { type: 'test.tenant', payload: {}, idempotencyKey: 'tenant-only' });
 check('a different organization cannot claim another tenant\'s jobs', (await claimJobs(pool, beta.id, workerB, { limit: 10 })).length === 0);
 await failJob(pool, acme.id, tenantJob.id, workerA, new Error('test cleanup'), { retryDelayMs: 0 }).catch(() => {});
