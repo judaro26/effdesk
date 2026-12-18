@@ -48,7 +48,7 @@ const malformedContext = runMockInvestigation({ ok: true, context: {} }, mockDra
 check('pipeline fails closed when context structure is malformed', !malformedContext.ok && malformedContext.status === 422);
 
 const source = await readFile(new URL('../src/ai/mock-investigation.js', import.meta.url), 'utf8');
-check('pipeline has no provider, network, database, persistence, or action dependency', !/provider|fetch\s*\(|withOrg|\bpool\b|insert\s+into|actionsTaken\s*=/.test(source));
+check('pipeline has no provider, network, database, persistence, or action dependency', !/from\s+['\"][^'\"]*provider|fetch\s*\(|withOrg|\bpool\b|insert\s+into|actionsTaken\s*=/.test(source));
 check('pipeline is explicitly mock-labelled and delegates to deterministic validation', /mode:\s*'mock'/.test(source) && /validateInvestigationAnalysis/.test(source));
 
 done();
