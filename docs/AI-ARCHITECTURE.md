@@ -35,3 +35,10 @@ The current EffDesk application uses Netlify and Neon. Hosting model inference p
 The context projection includes at most twenty recent messages (up to 4,000 characters each), ticket summaries, timestamps, tags, and stable ticket/message evidence references. It deliberately excludes requester identity, visitor IP/location/browser provenance, attachments, lifecycle metadata, and raw database IDs. Similar-case retrieval is intentionally conservative: tickets without shared tags do not trigger a broad historical search.
 
 This is context preparation only. It does not call a model, activate the private runtime, expose a new API route, or perform ticket actions. Production inference remains disabled and all consequential actions remain subject to human approval.
+
+
+## Investigator analysis validation (initial implementation)
+
+\`src/ai/investigator.js\` validates and projects a structured analysis draft against the evidence identifiers already present in a tenant-scoped investigation context. The summary, each finding, each root-cause hypothesis, and each recommendation must cite one or more known evidence references. Unknown, missing, duplicate, or excessive references reject the complete draft. Text and collection sizes are bounded, and confidence/priority values use fixed enums.
+
+The returned object is explicitly advisory, marks human review as required, and contains no actions taken. This is a deterministic validation boundary, not a model or inference engine: it does not generate conclusions, invoke the private runtime, expose an API route, persist content, or change production inference activation. Synthetic tests exercise valid output, unsupported citations, missing evidence, invalid enums, and bounds.
