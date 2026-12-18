@@ -1,6 +1,7 @@
 // netlify/functions/background-jobs.mjs
 // Netlify invokes this scheduled worker every minute. Jobs are claimed with
 // PostgreSQL SKIP LOCKED leases, so overlapping invocations cannot own the same job.
+import { backgroundJobsEnabled } from '../../src/background-jobs-config.js';
 import { context } from '../../src/context.js';
 import { info as logInfo, warn as logWarn } from '../../src/log.js';
 import { runJobs } from '../../src/jobs.js';
@@ -11,6 +12,23 @@ import { deliverAgentNoticeJob, deliverCsatSurveyJob } from '../../src/notificat
 import { processDueWorkspaceDeletions } from '../../src/account-deletion.js';
 
 export default async function backgroundJobs() {
+  // Check the opt-out before creating the database pool. This lets an unused
+  // staging deployment keep its Neon compute idle. Production remains enabled
+  // by default unless explicitly configured otherwise.
+  if (!backgroundJobsEnabled()) {
+    const summary = {
+      claimed: 0, succeeded: 0, retried: 0, failed: 0,
+      organizationsVisited: 0, tenantsProcessed: 0, maxJobsPerTenant: 0,
+      durationMs: 0, skipped: true, reason: 'disabled_by_environment',
+      workspaceDeletion: { claimed: 0, completed: 0, failed: 0 }
+    };
+    logInfo('background_jobs_run', { worker: 'scheduled', ...summary });
+    return new Response(JSON.stringify({ ok: true, ...summary }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
+    });
+  }
+
   const { pool, mailer, store } = context();
   const summary = await runJobs(pool, {
     'webhook.deliver': (orgId, payload) => deliverWebhook(pool, orgId, payload),
