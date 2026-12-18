@@ -32,7 +32,7 @@ const malformed = validateInvestigationAnalysis({ ticket: {}, conversation: [], 
 check('malformed or incomplete evidence context fails closed', !malformed.ok);
 const bounded = validateInvestigationAnalysis(context, { ...draft, summary: 'x'.repeat(2000) });
 check('analysis text is bounded before it is returned', bounded.ok && bounded.analysis.summary.length === INVESTIGATION_LIMITS.summary);
-const injected = validateInvestigationAnalysis(context, { ...draft, summary: '  safe\\u0000 summary  ' });
+const injected = validateInvestigationAnalysis(context, { ...draft, summary: '  safe\u0000 summary  ' });
 check('NUL characters and surrounding whitespace are normalized', injected.ok && injected.analysis.summary === 'safe summary');
 check('validated output does not copy arbitrary provider fields', valid.ok && !JSON.stringify(valid.analysis).includes('unexpectedProviderField'));
 
