@@ -65,3 +65,10 @@ This module is a pure preparation/parsing boundary. It does not call the private
 `src/ai/investigator-workflow.js` connects bounded prompt preparation to the existing mock investigation validator. It accepts only a successful context result from the tenant-scoped context boundary, checks prompt bounds, and validates a supplied synthetic draft. The returned result is labelled `mode: "mock"`, remains advisory, requires human review, and contains no actions taken. It deliberately does not return the prompt or raw context, which may contain customer content.
 
 This is an internal integration seam, not a route or user-facing feature. It does not invoke the private runtime, send prompts to any provider, access the database itself, persist content, or enable production inference. Tests use synthetic fixtures only. A future authenticated endpoint and UI require a separate security review; production inference remains disabled.
+
+
+## Tenant-authorized Investigator API preparation
+
+The authenticated ticket API exposes the `ai-investigate-prepare` action behind the existing session, organization-membership, workspace-status, and `ai_assist` entitlement checks. It loads the requested ticket through the existing authorization-aware ticket path and tenant-scoped historical context loader, then builds the bounded Investigator prompt in memory.
+
+The endpoint returns preparation metadata only: mode, prompt-prepared status, message count, and evidence counts. It never returns ticket content, prompt text, evidence text, or raw database identifiers. It does not invoke the private runtime or any external provider, persist investigation content, or perform ticket actions. The response explicitly marks analysis unavailable, advisory status, human review required, and an empty actions-taken list. Production inference remains disabled.
