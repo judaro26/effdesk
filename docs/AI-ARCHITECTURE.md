@@ -42,3 +42,10 @@ This is context preparation only. It does not call a model, activate the private
 `src/ai/investigator.js` validates and projects a structured analysis draft against the evidence identifiers already present in a tenant-scoped investigation context. The summary, each finding, each root-cause hypothesis, and each recommendation must cite one or more known evidence references. Unknown, missing, duplicate, or excessive references reject the complete draft. Text and collection sizes are bounded, and confidence/priority values use fixed enums.
 
 The returned object is explicitly advisory, marks human review as required, and contains no actions taken. This is a deterministic validation boundary, not a model or inference engine: it does not generate conclusions, invoke the private runtime, expose an API route, persist content, or change production inference activation. Synthetic tests exercise valid output, unsupported citations, missing evidence, invalid enums, and bounds.
+
+
+## Mock investigation orchestration
+
+`src/ai/mock-investigation.js` joins the successful result shape from `loadInvestigationContext()` to the deterministic evidence validator. Its caller must supply a mock analysis draft; the module does not generate conclusions or invoke any provider. It returns a clearly labelled `mode: "mock"` result only after every claim passes evidence-reference validation. Failed context loads and malformed/unsupported drafts fail closed.
+
+This is an isolated orchestration seam for synthetic tests and future integration work. It has no database, network, provider, persistence, route, or ticket-action dependency. It does not enable inference or change the disabled production provider. Human review remains mandatory, and no actions are taken.
