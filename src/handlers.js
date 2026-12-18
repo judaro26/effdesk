@@ -18,6 +18,7 @@ import * as pages from './help-pages.js';
 import { importMdv } from './importer.js';
 import { printPage, eml as emlFile, pick as pickMessages } from './ticket-export.js';
 import { suggestReply, summarize as aiSummarize, rewrite as aiRewrite, usage as aiUsage } from './ai.js';
+import { prepareInvestigationRequest } from './ai/investigator-api.js';
 import { source as migrationSource, Wait, Bad, PROVIDERS } from './migration-sources.js';
 import { ownerWorkspaces, slugStatus, holdSlug, pendingOf, createWorkspace, changePending, cleanCompany, normalizeSlug } from './onboarding.js';
 import { validAvatar } from './avatar.js';
@@ -624,6 +625,11 @@ export async function tickets(req, { pool, auth, mailer, store, env = process.en
         if (e instanceof Bad) return json(e.status === 502 ? 502 : 400, { error: e.message });
         return json(502, { error: 'We could not reach the provider. Try again in a minute.' });
       }
+      break;
+    }
+    case 'ai-investigate-prepare': {
+      if ((g = need('ai_assist'))) return g;
+      r = await prepareInvestigationRequest(pool, orgId, actor, b.number);
       break;
     }
     case 'ai-suggest': case 'ai-summary': case 'ai-rewrite': case 'ai-usage': {
