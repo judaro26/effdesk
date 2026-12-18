@@ -2,7 +2,7 @@
 // This module does not invoke a model, perform actions, or persist customer content.
 
 const LIMITS = Object.freeze({ summary: 1200, title: 180, detail: 1200, findings: 8, hypotheses: 5, recommendations: 6, refsPerItem: 8 });
-const clean = (value, max) => typeof value === 'string' ? value.replace(/\\u0000/g, '').trim().slice(0, max) : '';
+const clean = (value, max) => typeof value === 'string' ? value.replace(/\u0000/g, '').trim().slice(0, max) : '';
 const fail = error => ({ ok: false, status: 422, error });
 
 function evidenceIndex(context) {
