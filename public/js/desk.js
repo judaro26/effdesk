@@ -3271,7 +3271,7 @@
     }
     function aiWorkspacePane() {
       var field = el('input', { type: 'number', min: '1', step: '1', value: aiPrepareNumber, placeholder: 'e.g. 1042', 'aria-label': 'Ticket number', oninput: function (e) { aiPrepareNumber = e.target.value; } });
-      var run = el('button', { type: 'button', class: 'btn primary', disabled: String(aiPreparing), onclick: prepareAiInvestigation }, aiPreparing ? 'Preparing…' : 'Prepare investigation');
+      var run = el('button', { type: 'button', class: 'btn primary', onclick: prepareAiInvestigation }, aiPreparing ? 'Preparing…' : 'Prepare investigation'); run.disabled = aiPreparing;
       var content = el('section', { class: 'ai-workspace' },
         el('header', { class: 'ai-workspace-head' },
           el('div', {}, el('span', { class: 'ai-eyebrow' }, 'EFFDESK INTELLIGENCE'), el('h1', {}, 'AI Investigator'), el('p', { class: 'm' }, 'Prepare a secure, tenant-scoped investigation for a ticket.')),
