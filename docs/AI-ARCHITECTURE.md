@@ -39,6 +39,6 @@ This is context preparation only. It does not call a model, activate the private
 
 ## Investigator analysis validation (initial implementation)
 
-\`src/ai/investigator.js\` validates and projects a structured analysis draft against the evidence identifiers already present in a tenant-scoped investigation context. The summary, each finding, each root-cause hypothesis, and each recommendation must cite one or more known evidence references. Unknown, missing, duplicate, or excessive references reject the complete draft. Text and collection sizes are bounded, and confidence/priority values use fixed enums.
+`src/ai/investigator.js` validates and projects a structured analysis draft against the evidence identifiers already present in a tenant-scoped investigation context. The summary, each finding, each root-cause hypothesis, and each recommendation must cite one or more known evidence references. Unknown, missing, duplicate, or excessive references reject the complete draft. Text and collection sizes are bounded, and confidence/priority values use fixed enums.
 
 The returned object is explicitly advisory, marks human review as required, and contains no actions taken. This is a deterministic validation boundary, not a model or inference engine: it does not generate conclusions, invoke the private runtime, expose an API route, persist content, or change production inference activation. Synthetic tests exercise valid output, unsupported citations, missing evidence, invalid enums, and bounds.
