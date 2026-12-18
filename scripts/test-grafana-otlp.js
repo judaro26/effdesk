@@ -1,7 +1,10 @@
 import { check, done } from './lib/check.js';
 import { buildGrafanaPayload, exportGrafanaSnapshot, grafanaConfig, testGrafanaConnection } from '../src/grafana-otlp.js';
+import { grafanaExportEnabled } from '../netlify/functions/grafana-export.mjs';
 
 const env = { GRAFANA_OTLP_ENDPOINT: 'https://otlp-gateway-prod-us-west-0.grafana.net/otlp', GRAFANA_CLOUD_INSTANCE_ID: '123456', GRAFANA_CLOUD_API_KEY: 'secret-test-token', CONTEXT: 'test' };
+check('Grafana export remains enabled by default', grafanaExportEnabled({}));
+check('Grafana export can be explicitly disabled for an environment', !grafanaExportEnabled({ GRAFANA_EXPORT_ENABLED: 'false' }) && !grafanaExportEnabled({ GRAFANA_EXPORT_ENABLED: ' FALSE ' }));
 check('Grafana setup requires endpoint, instance id and API key', grafanaConfig(env).configured && !grafanaConfig({}).configured && grafanaConfig({}).missing.length === 3);
 check('Grafana endpoint status exposes only the host, never credentials', grafanaConfig(env).host === 'otlp-gateway-prod-us-west-0.grafana.net' && !JSON.stringify(grafanaConfig(env)).includes('secret-test-token'));
 let posted = null, postedUrl = '', postedHeaders = null;
