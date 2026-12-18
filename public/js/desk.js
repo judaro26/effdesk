@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   var STATUS = ['active', 'open', 'pending', 'on_hold', 'solved', 'closed'];
-  var ICONS = { home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10', tickets: 'M4 6h16M4 12h16M4 18h16', mail: 'M3 6h18v12H3z M3 7l9 6 9-6', help: 'M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13c-3-.5-6 0-8 1.5z M12 6v13', manage: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6', reports: 'M4 20V11M10 20V4M16 20v-8M22 20H2', account: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c0-4 4-6 8-6s8 2 8 6', contacts: 'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M20 8v6 M23 11h-6', integrations: 'M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1 M14 11a5 5 0 0 0-7.1 0l-2 2a5 5 0 0 0 7.1 7.1l1.1-1.1', approvals: 'M5 12l4 4L19 6 M4 4h16v16H4z', itsm: 'M3 12h5l3 8 4-16 3 8h3', problems: 'M4 5h16M4 12h16M4 19h10 M18 16v6 M15 19h6', changes: 'M4 7h16M4 12h16M4 17h10 M17 15l3 3 3-3', assets: 'M4 7h16v13H4z M8 7V4h8v3 M8 12h8 M8 16h5', chat: 'M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-5.5a9 9 0 0 1-.9-4A8.5 8.5 0 0 1 12.5 3h.5a8.5 8.5 0 0 1 8 8v.5z', supervisor: 'M12 3l8 3v5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6l8-3z M8.5 12l2.2 2.2 4.8-4.8' };
+  var ICONS = { home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10', tickets: 'M4 6h16M4 12h16M4 18h16', mail: 'M3 6h18v12H3z M3 7l9 6 9-6', help: 'M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13c-3-.5-6 0-8 1.5z M12 6v13', manage: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6', reports: 'M4 20V11M10 20V4M16 20v-8M22 20H2', account: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c0-4 4-6 8-6s8 2 8 6', contacts: 'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M20 8v6 M23 11h-6', integrations: 'M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1 M14 11a5 5 0 0 0-7.1 0l-2 2a5 5 0 0 0 7.1 7.1l1.1-1.1', approvals: 'M5 12l4 4L19 6 M4 4h16v16H4z', itsm: 'M3 12h5l3 8 4-16 3 8h3', problems: 'M4 5h16M4 12h16M4 19h10 M18 16v6 M15 19h6', changes: 'M4 7h16M4 12h16M4 17h10 M17 15l3 3 3-3', assets: 'M4 7h16v13H4z M8 7V4h8v3 M8 12h8 M8 16h5', chat: 'M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-5.5a9 9 0 0 1-.9-4A8.5 8.5 0 0 1 12.5 3h.5a8.5 8.5 0 0 1 8 8v.5z', supervisor: 'M12 3l8 3v5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6l8-3z M8.5 12l2.2 2.2 4.8-4.8', ai: 'M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.6 5.6l2.1 2.1 M16.3 16.3l2.1 2.1 M18.4 5.6l-2.1 2.1 M7.7 16.3l-2.1 2.1 M9 9h6v6H9z' };
   // preview colours for the theme cards: [rail, background, panel, accent]; the real look is in desk.css
   var THEMES = [
     { id: 'classic', name: 'Classic', blurb: 'White workspace with a teal rail and blue accents, the familiar help-desk look.', sw: ['#03363d', '#f4f5f7', '#ffffff', '#1f73b7'] },
@@ -30,6 +30,7 @@
     var main = doc.getElementById('main'), rail = doc.getElementById('rail'), tabsEl = doc.getElementById('tabs'), qBox = doc.getElementById('q'), newBtn = doc.getElementById('newbtn'), orgSlot = doc.getElementById('orgsel'), userBtn = doc.getElementById('userbtn'), userMenu = doc.getElementById('usermenu');
     var orgId = '', appBase = '', orgs = [], agents = [], list = [], counts = {}, filter = { status: 'active', assignee: '', q: '', columnFilters: {} }, current = null, note = '', bad = false, creating = false, settings = null, role = '', slug = '', pending = [], articles = null, editing = null, openTabs = [], draft = '', draftHtml = '', draftRequestId = '', mode = 'reply', me = '', meId = '', meName = '';
     var approvalInbox = false, approvalRows = null, approvalLoading = false, ticketTasks = {}, ticketApprovals = {};
+    var aiWorkspaceOpen = false, aiPrepareNumber = '', aiPreparation = null, aiPreparing = false, aiPrepareError = '';
     var supervisorOpen = false, supervisorRows = [], supervisorLoading = false, supervisorError = '', supervisorSelected = null, supervisorDetail = null, supervisorNote = '', canSuperviseChat = false;
     var chatLandingOpen = false, chatLandingRows = [], chatLandingAgents = [], chatLandingLoading = false, chatLandingError = '', chatLandingTimer = null, chatInboxOpen = false, chatConversationOpen = false, chatWorkspaceRows = [], chatWorkspaceLoading = false, chatWorkspaceTimer = null, chatWorkspaceCapacity = { active: 0, max: 3, remaining: 3 }, chatTeamRows = [], chatTeamLoading = false, chatTransferOpen = false, chatInboxRows = [], chatInboxLoading = false, chatInboxError = '', chatInboxTimer = null, chatInboxSeq = 0, chatInboxRequest = 0, chatAccess = false, chatAvailable = false, chatInboxPrimed = false, chatSoundEnabled = false, chatAudioContext = null, chatInboxOffset = 0, chatInboxLimit = 40, chatInboxCursorStack = [''], chatInboxPageIndex = 0, chatInboxHasMore = false, chatInboxPageNextCursor = null, chatInboxTotal = 0, chatInboxCounts = { total: 0, waiting: 0, assigned: 0, needsReply: 0, solved: 0, closed: 0 }, chatInboxQuery = '', chatInboxView = 'all', chatInboxSearchTimer = null;
     var chatReplyCursor = null, chatReplyMonitorTimer = null, chatReplyMonitorBusy = false, chatReplyMonitorDelay = 30000, chatReplyAlertTimer = null;
@@ -129,7 +130,7 @@
     var slaText = function (t) { if (!t) return ''; if (t.state === 'met') return 'met'; if (t.state === 'missed') return 'missed'; var d = t.due - Date.now(); return d < 0 ? 'breached ' + dur(-d) + ' ago' : 'due in ' + dur(d); };
     var slaChips = function (s) { return s ? [s.first ? el('span', { class: 'sla s-' + s.first.state, 'data-sla': 'first' }, 'First reply ' + slaText(s.first)) : null, s.resolve ? el('span', { class: 'sla s-' + s.resolve.state, 'data-sla': 'resolve' }, 'Solve ' + slaText(s.resolve)) : null] : []; };
     var lock = function (f) { return el('span', { class: 'lock', 'data-lock': f }, 'Part of the ' + PLAN_OF[f] + ' plan. ', el('a', { href: '/app.html' }, 'Upgrade')); };
-    var closePanes = function () { if (note) { note = ''; bad = false; root.clearTimeout(noteTimer); noteTimer = 0; } if (current && current.ticket) saveTicketDraft(current.ticket.number); if (menuOpen) setMenu(false); chatLandingOpen = false; if (chatLandingTimer) { root.clearTimeout(chatLandingTimer); chatLandingTimer = null; } chatInboxOpen = false; chatConversationOpen = false; supervisorOpen = false; supervisorSelected = null; supervisorDetail = null; chatInboxSeq++; if (chatInboxTimer) { root.clearTimeout(chatInboxTimer); chatInboxTimer = null; } integrationsOpen=false;ciOpen=false; ciSelected=0; ciDetail=null; ciEditing=null; changesOpen = false; changeSelected = 0; changeDetail = null; changeCreating = false; changeApprovalStages = []; problemsOpen = false; problemSelected = 0; problemDetail = null; problemCreating = false; incidentsOpen = false; incidentSelected = 0; incidentDetail = null; serviceEditorOpen = false; approvalInbox = false; winClosed = false; mDetail = false; picked = {}; home = false; current = null; creating = false; settings = null; articles = null; editing = null; manage = ''; profile = false; report = null; mergeArmed = false; editMsg = null; };
+    var closePanes = function () { aiWorkspaceOpen = false; aiPreparation = null; aiPreparing = false; aiPrepareError = ''; if (note) { note = ''; bad = false; root.clearTimeout(noteTimer); noteTimer = 0; } if (current && current.ticket) saveTicketDraft(current.ticket.number); if (menuOpen) setMenu(false); chatLandingOpen = false; if (chatLandingTimer) { root.clearTimeout(chatLandingTimer); chatLandingTimer = null; } chatInboxOpen = false; chatConversationOpen = false; supervisorOpen = false; supervisorSelected = null; supervisorDetail = null; chatInboxSeq++; if (chatInboxTimer) { root.clearTimeout(chatInboxTimer); chatInboxTimer = null; } integrationsOpen=false;ciOpen=false; ciSelected=0; ciDetail=null; ciEditing=null; changesOpen = false; changeSelected = 0; changeDetail = null; changeCreating = false; changeApprovalStages = []; problemsOpen = false; problemSelected = 0; problemDetail = null; problemCreating = false; incidentsOpen = false; incidentSelected = 0; incidentDetail = null; serviceEditorOpen = false; approvalInbox = false; winClosed = false; mDetail = false; picked = {}; home = false; current = null; creating = false; settings = null; articles = null; editing = null; manage = ''; profile = false; report = null; mergeArmed = false; editMsg = null; };
     var noteFrom = function (r) { return say(r.body.error || 'That did not work.', true); };
 
     function applyTheme(id) { theme = id; doc.documentElement.setAttribute('data-theme', id); try { root.localStorage.setItem('eff_theme', id); } catch (e) { /* storage may be blocked */ } }
@@ -1470,12 +1471,13 @@
 
     // ── chrome: the rail and the tabs ──
     function drawChrome() {
-      var where = supervisorOpen ? 'supervisor' : (chatLandingOpen || chatInboxOpen || chatConversationOpen) ? 'chat' : integrationsOpen ? 'integrations' : ciOpen ? 'assets' : changesOpen ? 'changes' : problemsOpen ? 'problems' : incidentsOpen ? 'itsm' : approvalInbox ? 'approvals' : home ? 'home' : articles ? 'help' : settings ? 'mail' : manage ? 'manage' : report ? 'reports' : 'tickets';
+      var where = aiWorkspaceOpen ? 'ai' : supervisorOpen ? 'supervisor' : (chatLandingOpen || chatInboxOpen || chatConversationOpen) ? 'chat' : integrationsOpen ? 'integrations' : ciOpen ? 'assets' : changesOpen ? 'changes' : problemsOpen ? 'problems' : incidentsOpen ? 'itsm' : approvalInbox ? 'approvals' : home ? 'home' : articles ? 'help' : settings ? 'mail' : manage ? 'manage' : report ? 'reports' : 'tickets';
       var item = function (name, label, data, onclick) { var b = el('button', { type: 'button', class: 'ri', 'aria-label': label, title: label, 'aria-current': String(where === name) }, icon(name)); b.setAttribute(data, '1'); b.addEventListener('click', onclick); return b; };
       while (rail.firstChild) rail.removeChild(rail.firstChild);
       rail.appendChild(el('a', { class: 'logo', href: '/desk.html' + (orgId ? '?org=' + encodeURIComponent(orgId) : ''), 'data-home': '1', 'aria-label': 'Dashboard', title: 'Dashboard', onclick: function (e) { e.preventDefault(); goHome(); } }, el('img', { src: '/brand/mark.svg', alt: '', width: 34, height: 34 })));
       rail.appendChild(item('home', 'Dashboard', 'data-dash', goHome));
       rail.appendChild(item('tickets', 'All Tickets', 'data-nav', goViews));
+      if (has('ai_assist') && role !== 'light') rail.appendChild(item('ai', 'EffDesk Intelligence', 'data-ai-workspace', loadAiWorkspace));
       if (has('live_chat') && role !== 'light' && chatAccess) rail.appendChild(item('chat', 'Live Chat', 'data-chat-inbox', loadChatLanding));
       if (has('live_chat') && canSuperviseChat) rail.appendChild(item('supervisor', 'Live Chat supervision', 'data-chat-supervision', loadChatSupervision));
       if (has('request_forms')) rail.appendChild(item('approvals', 'Approvals', 'data-approvals', loadApprovals));
@@ -1490,7 +1492,7 @@
       rail.appendChild(el('span', { class: 'grow' }));
       rail.appendChild(el('a', { class: 'ri', href: '/app.html', 'aria-label': 'Account', title: 'Account and billing' }, icon('account')));
       while (tabsEl.firstChild) tabsEl.removeChild(tabsEl.firstChild);
-      tabsEl.hidden = chatConversationOpen;
+      tabsEl.hidden = chatConversationOpen || aiWorkspaceOpen;
       var onViews = !chatInboxOpen && !chatConversationOpen && !integrationsOpen && !home && !approvalInbox && !current && !creating && !settings && !articles && !manage && !profile && !report;
       tabsEl.appendChild(el('button', { type: 'button', role: 'tab', class: 'tab', 'data-home-tab': '1', 'aria-selected': String(home), onclick: goHome }, 'Home'));
       tabsEl.appendChild(el('button', { type: 'button', role: 'tab', class: 'tab', 'data-views': '1', 'aria-selected': String(onViews), onclick: goViews }, 'All Tickets'));
@@ -3243,6 +3245,56 @@
         articles.length ? articles.map(function (a) { return el('button', { class: 'row art', type: 'button', 'data-article': a.id, onclick: function () { api('article-get', { id: a.id }).then(function (r) { if (!r.ok) return say(r.body.error, true); editing = r.body.article; draw(); }); } }, el('b', {}, a.title), el('span', { class: 'm' }, (a.status === 'published' ? 'Published' : 'Draft') + ' · ' + (a.lang === 'es' ? 'Español' : 'English') + ' · ' + a.views + ' views · ' + a.helpful_yes + ' helpful, ' + a.helpful_no + ' not')); }) : el('p', { class: 'm' }, 'No articles yet.'));
     }
     function loadArticles(afterLoad) { return api('article-list').then(function (r) { if (!r.ok) return say(r.body.error, true); closePanes(); articles = r.body.articles; draw(); if (typeof afterLoad === 'function') afterLoad(); }); }
+    function loadAiWorkspace() {
+      closePanes();
+      if (!has('ai_assist') || role === 'light') return say('EffDesk Intelligence is not available for this role or plan.', true);
+      aiWorkspaceOpen = true; aiPreparation = null; aiPrepareError = ''; aiPrepareNumber = '';
+      draw();
+      if (qBox) qBox.blur();
+    }
+    function prepareAiInvestigation() {
+      var number = Number(aiPrepareNumber);
+      if (!Number.isSafeInteger(number) || number < 1) { aiPrepareError = 'Enter a valid ticket number.'; aiPreparation = null; draw(); return; }
+      aiPreparing = true; aiPrepareError = ''; aiPreparation = null; draw();
+      api('ai-investigate-prepare', { number: number }).then(function (r) {
+        if (!aiWorkspaceOpen) return;
+        aiPreparing = false;
+        if (!r.ok) { aiPrepareError = r.body.error || 'Investigation preparation could not be completed.'; aiPreparation = null; }
+        else { aiPreparation = r.body; aiPrepareError = ''; }
+        draw();
+      }).catch(function () {
+        if (!aiWorkspaceOpen) return;
+        aiPreparing = false; aiPreparation = null;
+        aiPrepareError = 'The request could not reach EffDesk. Check your connection and try again.';
+        draw();
+      });
+    }
+    function aiWorkspacePane() {
+      var field = el('input', { type: 'number', min: '1', step: '1', value: aiPrepareNumber, placeholder: 'e.g. 1042', 'aria-label': 'Ticket number', oninput: function (e) { aiPrepareNumber = e.target.value; } });
+      var run = el('button', { type: 'button', class: 'btn primary', onclick: prepareAiInvestigation }, aiPreparing ? 'Preparing…' : 'Prepare investigation'); run.disabled = aiPreparing;
+      var content = el('section', { class: 'ai-workspace' },
+        el('header', { class: 'ai-workspace-head' },
+          el('div', {}, el('span', { class: 'ai-eyebrow' }, 'EFFDESK INTELLIGENCE'), el('h1', {}, 'AI Investigator'), el('p', { class: 'm' }, 'Prepare a secure, tenant-scoped investigation for a ticket.')),
+          el('span', { class: 'ai-state-pill' }, 'Preparation only')),
+        el('div', { class: 'ai-workspace-card' },
+          el('h2', {}, 'Start with a ticket'),
+          el('p', { class: 'm' }, 'Enter a ticket number you are authorized to access in this workspace. EffDesk will verify access before preparing the investigation context.'),
+          el('div', { class: 'ai-workspace-form' }, field, run),
+          aiPrepareError ? el('p', { class: 'msg err', role: 'alert' }, aiPrepareError) : null),
+        aiPreparation ? el('div', { class: 'ai-workspace-card', role: 'status' },
+          el('div', { class: 'ai-result-head' }, el('h2', {}, 'Investigation prepared'), el('span', { class: 'ai-state-pill' }, 'No analysis generated')),
+          el('p', {}, 'The ticket context and bounded prompt were prepared in memory. No model was called and no ticket content was sent to an AI provider.'),
+          el('div', { class: 'ai-metrics' },
+            el('div', {}, el('strong', {}, String(aiPreparation.evidenceCounts && aiPreparation.evidenceCounts.conversationMessages || 0)), el('span', {}, 'Conversation messages')),
+            el('div', {}, el('strong', {}, String(aiPreparation.evidenceCounts && aiPreparation.evidenceCounts.similarCases || 0)), el('span', {}, 'Similar tickets')),
+            el('div', {}, el('strong', {}, String(aiPreparation.messageCount || 0)), el('span', {}, 'Prompt messages'))),
+          el('p', { class: 'ai-notice' }, 'Analysis is currently unavailable while the private inference runtime is not deployed and security-reviewed. This preparation step is read-only; it does not change the ticket or take actions.')) : null,
+        el('div', { class: 'ai-workspace-card ai-workspace-boundary' },
+          el('h2', {}, 'Privacy and approval boundary'),
+          el('ul', {}, el('li', {}, 'Ticket access and organization membership are checked server-side.'), el('li', {}, 'Historical ticket matching is restricted to this organization.'), el('li', {}, 'Customer content, prompt text, and raw database identifiers are not returned to this page.'), el('li', {}, 'AI output will remain advisory; a person must approve every consequential action.'))));
+      return content;
+    }
+
     function draw() {
       drawChrome(); drawMenu();
       if (root.EffI18n) { root.EffI18n.setLocale(locale, { persist: false }); }
@@ -3259,7 +3311,7 @@
       }
       while (main.firstChild) main.removeChild(main.firstChild);
       if (note) main.appendChild(el('p', { class: 'msg toast' + (bad ? ' err' : ''), role: bad ? 'alert' : 'status' }, note, el('button', { type: 'button', class: 'toast-x', 'aria-label': 'Dismiss', onclick: function () { note = ''; draw(); } }, '×')));
-      main.appendChild(el('div', { class: 'desk' }, supervisorOpen ? supervisorPane() : chatLandingOpen ? chatLandingPane() : chatInboxOpen ? chatInboxPane() : integrationsOpen ? integrationsPane() : ciOpen ? configurationItemsPane() : changesOpen ? changesPane() : problemsOpen ? problemsPane() : incidentsOpen ? itsmPane() : approvalInbox ? approvalsPane() : home ? homePane() : profile ? profilePane() : report ? reportPane() : articles ? articlesPane() : settings ? mailPane() : manage ? managePane() : creating ? newPane() : current ? ticketPane() : viewsPane()));
+      main.appendChild(el('div', { class: 'desk' }, aiWorkspaceOpen ? aiWorkspacePane() : supervisorOpen ? supervisorPane() : chatLandingOpen ? chatLandingPane() : chatInboxOpen ? chatInboxPane() : integrationsOpen ? integrationsPane() : ciOpen ? configurationItemsPane() : changesOpen ? changesPane() : problemsOpen ? problemsPane() : incidentsOpen ? itsmPane() : approvalInbox ? approvalsPane() : home ? homePane() : profile ? profilePane() : report ? reportPane() : articles ? articlesPane() : settings ? mailPane() : manage ? managePane() : creating ? newPane() : current ? ticketPane() : viewsPane()));
       var nextInfo = main.querySelector('.ticket > .info[data-ticket-number]');
       if (nextInfo) {
         var infoNumber = nextInfo.getAttribute('data-ticket-number');
