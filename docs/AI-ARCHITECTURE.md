@@ -58,3 +58,10 @@ This is an isolated orchestration seam for synthetic tests and future integratio
 The response parser accepts strict JSON only: it does not strip Markdown, repair malformed output, or extract partial objects. Parsed drafts are passed to the existing evidence validator, which rejects unsupported references and enforces the Investigator output schema. The result remains advisory and requires human review.
 
 This module is a pure preparation/parsing boundary. It does not call the private runtime, access the database, expose an API route or UI, persist content, or activate production inference. Tests use synthetic context and responses only.
+
+
+## Mock Investigator workflow integration
+
+`src/ai/investigator-workflow.js` connects bounded prompt preparation to the existing mock investigation validator. It accepts only a successful context result from the tenant-scoped context boundary, checks prompt bounds, and validates a supplied synthetic draft. The returned result is labelled `mode: "mock"`, remains advisory, requires human review, and contains no actions taken. It deliberately does not return the prompt or raw context, which may contain customer content.
+
+This is an internal integration seam, not a route or user-facing feature. It does not invoke the private runtime, send prompts to any provider, access the database itself, persist content, or enable production inference. Tests use synthetic fixtures only. A future authenticated endpoint and UI require a separate security review; production inference remains disabled.
