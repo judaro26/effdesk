@@ -4,7 +4,9 @@
 
 EffDesk has legacy ticket-level AI actions (suggested replies, summaries, and draft rewriting). Those actions are currently **disabled** while the privacy-first inference foundation is prepared. The production code does not select or call OpenAI, and the presence of `OPENAI_API_KEY` does not enable inference.
 
-The provider boundary in `src/ai/provider.js` defines the minimal `generate` contract. Production resolves to a disabled provider until a separately reviewed private runtime adapter is implemented. There is no automatic external-provider fallback.
+The provider boundary in `src/ai/provider.js` now includes a private HTTPS runtime adapter with a fixed `POST /v1/generate` contract. The adapter is deliberately not selected by production: `getProductionProvider()` continues to return the disabled provider. Runtime activation requires a separate deployment and security review. There is no automatic external-provider fallback.
+
+The private gateway contract accepts a bounded array of `system`, `user`, and `assistant` messages and returns JSON containing a `text` string. It uses bearer authentication, rejects non-HTTPS URLs and redirects, applies a request timeout, bounds response size, and fails closed on network or protocol errors. The gateway is an EffDesk-controlled runtime, not an external AI API.
 
 ## Target experience
 
