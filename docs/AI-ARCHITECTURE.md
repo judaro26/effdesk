@@ -49,3 +49,12 @@ The returned object is explicitly advisory, marks human review as required, and 
 `src/ai/mock-investigation.js` joins the successful result shape from `loadInvestigationContext()` to the deterministic evidence validator. Its caller must supply a mock analysis draft; the module does not generate conclusions or invoke any provider. It returns a clearly labelled `mode: "mock"` result only after every claim passes evidence-reference validation. Failed context loads and malformed/unsupported drafts fail closed.
 
 This is an isolated orchestration seam for synthetic tests and future integration work. It has no database, network, provider, persistence, route, or ticket-action dependency. It does not enable inference or change the disabled production provider. Human review remains mandatory, and no actions are taken.
+
+
+## Investigator prompt preparation
+
+`src/ai/investigator-prompt.js` builds a bounded pair of provider-compatible messages from an already-authorized investigation context. The system instruction is fixed and ticket content is serialized separately as untrusted JSON data; embedded instructions in customer-controlled fields must not override system rules. Context size is bounded before message construction.
+
+The response parser accepts strict JSON only: it does not strip Markdown, repair malformed output, or extract partial objects. Parsed drafts are passed to the existing evidence validator, which rejects unsupported references and enforces the Investigator output schema. The result remains advisory and requires human review.
+
+This module is a pure preparation/parsing boundary. It does not call the private runtime, access the database, expose an API route or UI, persist content, or activate production inference. Tests use synthetic context and responses only.
