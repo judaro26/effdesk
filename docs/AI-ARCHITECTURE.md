@@ -27,3 +27,11 @@ AI output is advisory. A human must approve every consequential action. AI must 
 ## Runtime deployment
 
 The current EffDesk application uses Netlify and Neon. Hosting model inference privately does not mean those existing infrastructure operators disappear. A future deployment decision must distinguish private model inference from a fully self-operated infrastructure stack.
+
+## Investigation context (initial implementation)
+
+`src/ai/context.js` provides a read-only, tenant-scoped context loader for the first Investigator iteration. It loads the authorized ticket conversation through the existing ticket access path, then retrieves up to five historical tickets sharing at least one tag. Historical retrieval runs in `withOrg()`, includes an explicit `org_id` predicate, excludes the current ticket, and selects only ticket summary fields.
+
+The context projection includes at most twenty recent messages (up to 4,000 characters each), ticket summaries, timestamps, tags, and stable ticket/message evidence references. It deliberately excludes requester identity, visitor IP/location/browser provenance, attachments, lifecycle metadata, and raw database IDs. Similar-case retrieval is intentionally conservative: tickets without shared tags do not trigger a broad historical search.
+
+This is context preparation only. It does not call a model, activate the private runtime, expose a new API route, or perform ticket actions. Production inference remains disabled and all consequential actions remain subject to human approval.
