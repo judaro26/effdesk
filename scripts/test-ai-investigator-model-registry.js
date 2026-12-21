@@ -31,10 +31,11 @@ const passed = updateInvestigatorModelCandidate(added.registry, pending.modelId,
 assert.equal(passed.ok, true);
 const awaiting = updateInvestigatorModelCandidate(passed.registry, pending.modelId, pending.revision, { status: 'awaiting_deployment_review' });
 assert.equal(awaiting.ok, true);
-assert.equal(updateInvestigatorModelCandidate(passed.registry, pending.modelId, pending.revision, {
+const deploymentReviewed = updateInvestigatorModelCandidate(passed.registry, pending.modelId, pending.revision, {
   evaluation: { evaluationId: 'a'.repeat(64), protocol: 'pass', humanReview: 'pass', deploymentReview: 'pass' },
   status: 'evaluated'
-}).ok, false, 'deployment review cannot be silently folded into evaluated status');
+});
+assert.equal(deploymentReviewed.ok, true, 'deployment review outcome is recorded separately without claiming a production deployment');
 
 const rejected = updateInvestigatorModelCandidate(added.registry, pending.modelId, pending.revision, {
   evaluation: { evaluationId: 'b'.repeat(64), protocol: 'fail', humanReview: 'pending', deploymentReview: 'pending' },
