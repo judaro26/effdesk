@@ -50,6 +50,9 @@ jobs:
       - name: Test Investigator evaluation reproducibility manifests
         run: node scripts/test-ai-investigator-evaluation-manifest.js
 
+      - name: Test Investigator model registry gates
+        run: node scripts/test-ai-investigator-model-registry.js
+
       - name: Test concurrent migration safety
         run: node scripts/test-migration-lock.js
 
