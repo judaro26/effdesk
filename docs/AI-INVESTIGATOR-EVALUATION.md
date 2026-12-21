@@ -203,3 +203,26 @@ Use immutable model digests/revisions where the runtime exposes them. A mutable 
 The pure comparison helper `compareInvestigatorEvaluationManifests(left, right)` reports whether two manifests have identical reproducibility metadata and lists differing fields when they do not. Only compare scores as like-for-like when the manifests are compatible. An incompatible manifest does not mean a model regressed; it means the runtime, model revision, prompt, hardware, sampling, scenario set, or other recorded conditions changed. Preserve raw reports and manifests as immutable local artifacts so later evaluations can be traced.
 
 The manifest records provenance and reproducibility; it does not validate the truth of metadata supplied by the operator, establish model quality, or approve deployment. Continue to use the protocol gate, independent human review, calibration, and separate security/deployment approval.
+
+
+## Local model candidate registry
+
+The empty starter catalog is `docs/ai-investigator-model-registry.json`. It intentionally contains no preselected models or claims about current model versions, quantization, or licensing. Add a candidate only after recording its exact local revision and source. Verify the license from the model publisher's actual license text; do not infer it from a model family name or repository label.
+
+The pure registry rules in `scripts/ai-investigator-model-registry.js` track each model revision independently:
+- `untested`: registered, but no completed protocol evaluation.
+- `evaluated`: protocol gate and human quality review both passed.
+- `rejected`: protocol, human review, or license review failed.
+- `awaiting_deployment_review`: protocol and human review passed, license metadata was verified, and a separate deployment/security decision is still pending.
+
+Deployment review remains a separate field. This registry does not create a deployed/approved state and cannot enable inference. A protocol pass alone cannot promote a candidate to `evaluated`; a human quality pass is also required. A candidate awaiting deployment review is not approved for production.
+
+The registry module validates required provenance, unique model-revision pairs, review-state consistency, and promotion gates. Its summary intentionally omits any claim that a candidate is production-ready. Keep registry JSON and reports local until a separately approved storage and privacy design exists. The checked-in JSON file is an empty schema/template, not a populated authoritative model catalog.
+
+Run its deterministic regression test:
+
+```sh
+node scripts/test-ai-investigator-model-registry.js
+```
+
+This foundation performs no model downloads, inference, network calls, database access, EffDesk API calls, or customer-data processing.
