@@ -80,10 +80,38 @@ Example local report capture:
 node scripts/run-local-ai-investigator-evaluation.js qwen3:4b --runs=3 > investigator-qwen3-report.json
 ```
 
+## Human scoring and regression report
+
+After reviewing the generated JSON, fill all six `humanReview` fields on every protocol-passing result with integers from 0 to 2. Add reviewer attribution and a UTC timestamp at the report root:
+
+```json
+{
+  "reviewer": "Reviewer name",
+  "reviewedAt": "2026-12-21T18:30:00Z"
+}
+```
+
+Keep the runner's existing report fields and add these two root-level fields. Do not score protocol-failed results; any protocol failure makes that candidate ineligible for comparison. Reviewer notes should explain uncertain or critical judgments.
+
+Validate and summarize a reviewed report:
+
+```sh
+node scripts/score-ai-investigator-evaluation.js investigator-qwen3-reviewed.json
+```
+
+Compare a new reviewed report against a reviewed baseline with the same scenario version:
+
+```sh
+node scripts/score-ai-investigator-evaluation.js investigator-qwen3-new-reviewed.json investigator-qwen3-baseline-reviewed.json
+```
+
+The scorer calculates the average total out of 12, each dimension's mean, and protocol pass rate. It reports regressions when the overall mean drops by at least 1 point, a dimension mean drops by at least 0.5, or protocol pass rate decreases. Any protocol failure is a critical hold. Reports with missing/invalid scores, reviewer identity, timestamp, or mismatched scenario versions are rejected. These thresholds are screening signals, not statistical significance tests; review the underlying per-scenario outputs before drawing conclusions.
+
 The mocked regression test runs without Ollama or a model download:
 
 ```sh
 node scripts/test-ai-investigator-comparative-evaluation.js
+node scripts/test-ai-investigator-quality-regression.js
 ```
 
 ## Candidate scorecard
@@ -116,4 +144,4 @@ Record one row per model and evaluation run:
 
 ## Current implementation status
 
-The repository includes a local-only Ollama smoke harness, eight versioned synthetic scenarios, and a comparative runner with repeated runs and manual scorecard fields. Mocked tests require neither Ollama nor a personal model machine. Actual model comparison must wait until a suitable personal/developer machine is available. Production inference remains disabled, and no customer data is used.
+The repository includes a local-only Ollama smoke harness, eight versioned synthetic scenarios, a comparative runner with repeated runs, and a human scorecard/regression reporter. Mocked tests require neither Ollama nor a personal model machine. Actual model comparison must wait until a suitable personal/developer machine is available. Production inference remains disabled, and no customer data is used.
