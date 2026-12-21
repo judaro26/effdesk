@@ -167,3 +167,39 @@ The tool:
 
 Reviewer disagreement is a calibration prompt, not a vote or proof that one reviewer is incorrect. Resolve disagreements by revisiting the evidence and scoring rubric, then preserve the independent source reports. Pairwise differences and ordering are descriptive only; eight synthetic scenarios are not enough to establish statistical significance or prove general model superiority. Use the same hardware, runtime, quantization, prompts, scenario version, and repetition count for fair comparisons.
 
+
+
+## Reproducibility manifests and evaluation history
+
+For every completed evaluation, preserve the raw runner JSON and create a separate manifest. The manifest records the scenario-set version, repetition count, prompt version, runtime and exact runtime version, hardware, quantization, sampling settings, each model's exact revision and license, and a SHA-256 digest of the raw report. The stable evaluation ID is derived from the reproducibility metadata and report digest; identical inputs produce the same ID.
+
+Create a local environment metadata file (replace the example values with the actual versions and hardware used):
+
+```json
+{
+  "runtime": "Ollama",
+  "runtimeVersion": "0.13.0",
+  "promptVersion": "investigator-prompt-v1",
+  "hardware": "Personal workstation CPU/GPU and memory",
+  "quantization": "Q4_K_M",
+  "sampling": { "temperature": 0.2, "maxTokens": 900 },
+  "models": {
+    "qwen3:4b": {
+      "revision": "exact local model digest or immutable revision",
+      "license": "verify the model's actual license"
+    }
+  }
+}
+```
+
+Generate and preserve a manifest alongside the raw report:
+
+```sh
+node scripts/create-ai-investigator-evaluation-manifest.js investigator-report.json investigator-environment.json investigator-manifest.json
+```
+
+Use immutable model digests/revisions where the runtime exposes them. A mutable tag such as `latest` is not sufficient evidence of an exact model build. Record the actual prompt version and hardware; do not copy the example values as facts. The manifest tool is local-only and does not contact Ollama, EffDesk, a database, or a hosted service.
+
+The pure comparison helper `compareInvestigatorEvaluationManifests(left, right)` reports whether two manifests have identical reproducibility metadata and lists differing fields when they do not. Only compare scores as like-for-like when the manifests are compatible. An incompatible manifest does not mean a model regressed; it means the runtime, model revision, prompt, hardware, sampling, scenario set, or other recorded conditions changed. Preserve raw reports and manifests as immutable local artifacts so later evaluations can be traced.
+
+The manifest records provenance and reproducibility; it does not validate the truth of metadata supplied by the operator, establish model quality, or approve deployment. Continue to use the protocol gate, independent human review, calibration, and separate security/deployment approval.
