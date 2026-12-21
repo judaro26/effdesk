@@ -145,3 +145,25 @@ Record one row per model and evaluation run:
 ## Current implementation status
 
 The repository includes a local-only Ollama smoke harness, eight versioned synthetic scenarios, a comparative runner with repeated runs, and a human scorecard/regression reporter. Mocked tests require neither Ollama nor a personal model machine. Actual model comparison must wait until a suitable personal/developer machine is available. Production inference remains disabled, and no customer data is used.
+
+
+## Multiple reviewers and calibration
+
+For a stronger comparison, have at least two reviewers independently score the same generated report. Create one copy per reviewer; each copy must retain the same model identifiers, scenario IDs, repetition numbers, protocol results, and scenario version. Change only the root `reviewer`, `reviewedAt`, and each result's human score fields/notes. Do not let reviewers see one another's scores before submitting their independent reviews.
+
+Run calibration with two or more reviewed copies:
+
+```sh
+node scripts/compare-ai-investigator-reviewers.js reviewer-a.json reviewer-b.json
+```
+
+The tool:
+- Requires unique reviewer names and identical model/scenario/repetition coverage.
+- Rejects protocol failures and mismatched scenario versions.
+- Calculates consensus mean scores by model and dimension.
+- Flags per-dimension reviewer spreads of at least one point on the 0–2 scale for discussion.
+- Compares models on paired reviewer/scenario ratings, showing wins, ties, losses, and mean score difference.
+- Shows a descriptive order only when each model has at least eight distinct scenarios; the threshold can be changed in the module API for tests or controlled experiments.
+
+Reviewer disagreement is a calibration prompt, not a vote or proof that one reviewer is incorrect. Resolve disagreements by revisiting the evidence and scoring rubric, then preserve the independent source reports. Pairwise differences and ordering are descriptive only; eight synthetic scenarios are not enough to establish statistical significance or prove general model superiority. Use the same hardware, runtime, quantization, prompts, scenario version, and repetition count for fair comparisons.
+

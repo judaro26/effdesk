@@ -27,7 +27,7 @@ export function validateInvestigatorScorecard(report) {
   }
   if (!report.scenarioVersion || typeof report.scenarioVersion !== 'string') errors.push('scenarioVersion is required.');
   if (!report.reviewer || typeof report.reviewer !== 'string' || !report.reviewer.trim()) errors.push('A non-empty reviewer is required.');
-  if (typeof report.reviewedAt !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/.test(report.reviewedAt) || !Number.isFinite(Date.parse(report.reviewedAt))) {
+  if (typeof report.reviewedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(report.reviewedAt) || !Number.isFinite(Date.parse(report.reviewedAt))) {
     errors.push('reviewedAt must be a valid UTC ISO timestamp.');
   }
   if (!Array.isArray(report.models) || !report.models.length) errors.push('At least one model report is required.');
