@@ -39,8 +39,8 @@ export function validateInvestigatorModelCandidate(candidate) {
        candidate.license.status !== 'verified' || candidate.evaluation.deploymentReview !== 'pending')) {
     return resultError('Deployment review requires protocol and human-review passes plus verified license metadata.');
   }
-  if (candidate.evaluation.deploymentReview === 'pass' && candidate.status !== 'awaiting_deployment_review') {
-    return resultError('Deployment review result must remain separately tracked; candidate status cannot imply deployment approval.');
+  if (candidate.evaluation.deploymentReview === 'fail' && candidate.status !== 'rejected') {
+    return resultError('A failed deployment review requires rejected status.');
   }
   return { ok: true };
 }
