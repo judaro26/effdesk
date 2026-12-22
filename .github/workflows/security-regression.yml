@@ -56,6 +56,9 @@ jobs:
       - name: Test Investigator evaluation artifact pipeline
         run: node scripts/test-ai-investigator-evaluation-artifacts.js
 
+      - name: Test Investigator human-review workspace and decisions
+        run: node scripts/test-ai-investigator-human-review.js
+
       - name: Test concurrent migration safety
         run: node scripts/test-migration-lock.js
 
