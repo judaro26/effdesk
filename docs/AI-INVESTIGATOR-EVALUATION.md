@@ -262,3 +262,23 @@ The workspace verifies the report digest, evaluation identity, scenario version,
 Submit a completed scorecard to `validateInvestigatorHumanReview(workspace, scorecard, decisions, registry)`. The scorecard must cover the exact scenario/repetition set and preserve protocol outcomes. The separate `decisions` object must contain an explicit `pass` or `fail` for each exact model identifier. A model with any protocol failure cannot pass human review. The validator creates an immutable review record and proposed registry updates; it does not mutate the registry or write files. Apply any proposed registry update only after deliberate human inspection.
 
 A human quality pass moves a candidate to `evaluated`, not production-approved. A fail rejects it. Deployment review remains pending and separate. The review record explicitly keeps `deploymentApproved` and `inferenceEnabled` false. This workflow remains local-only and synthetic-only; never put customer tickets, real machine metadata, or model outputs derived from customer data into repository files.
+
+## Deployment-readiness evidence gate
+
+A candidate can enter a separate deployment review only after its exact model revision has passed the protocol gate and human quality review, and its license has been verified. The local evidence gate also requires:
+
+- A private controlled runtime boundary, restricted network egress, authentication, verified tenant isolation, and verified audit logging. Customer-data use must remain disabled.
+- Recorded passing prompt-injection, cross-tenant isolation, evidence-validation, and secret-handling checks, plus confirmation that consequential actions require human approval.
+- Performance evidence tied to the exact model revision, with p95 latency, maximum latency, context-token count, and peak memory within explicit limits.
+
+Build a packet with `buildInvestigatorDeploymentReadinessGate(registry, modelId, revision, humanReviewRecord, evidence, limits)`. Default screening limits are 5 seconds p95 latency, 15 seconds maximum latency, 12,000 context tokens, and 8,192 MB peak memory; callers must review and explicitly set limits appropriate to the target hardware and workload. Evidence is supplied by a reviewer and is not independently measured or authenticated by this pure validator.
+
+The packet is only marked `eligible_for_separate_deployment_review`. A second function, `validateInvestigatorDeploymentApproval(packet, approval)`, validates an explicit approval tied to the exact packet, model revision, approver, and timestamp. Neither function mutates the registry, deploys a model, enables inference, authorizes customer-data processing, or activates autonomous actions. Even a recorded deployment-review approval requires a separate production-activation review and implementation.
+
+Run the deterministic synthetic regression test:
+
+```sh
+node scripts/test-ai-investigator-deployment-readiness.js
+```
+
+This is a local, pure evidence-validation layer. It makes no network, database, EffDesk API, model-runtime, or production configuration changes.
