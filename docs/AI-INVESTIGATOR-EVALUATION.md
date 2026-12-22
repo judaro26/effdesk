@@ -282,3 +282,22 @@ node scripts/test-ai-investigator-deployment-readiness.js
 ```
 
 This is a local, pure evidence-validation layer. It makes no network, database, EffDesk API, model-runtime, or production configuration changes.
+
+## Private inference runtime operational readiness
+
+The pure policy module `src/ai/runtime-readiness.js` defines checks for a future private runtime without starting a server or making network requests.
+
+- `validatePrivateRuntimeOperationalConfig(config)` requires an HTTPS endpoint, bounded authentication token, bounded timeout/concurrency/queue/prompt/response/output limits, allowlisted-only egress, disabled redirects, TLS verification, authentication, tenant isolation, audit logging, and explicit disabled states for customer-data processing and production activation. Its returned policy deliberately omits the token.
+- `assessPrivateRuntimeHealth(snapshot, policy)` evaluates process/model health, auth, TLS, tenant isolation, audit logging, egress, queue, concurrency, memory, and disabled activation flags. A passing result means only ready for synthetic smoke tests.
+- `assessPrivateRuntimeCapacity(snapshot, policy)` checks latency, error rate, queue depth, concurrency, and memory against operator-supplied thresholds.
+- `assessPrivateRuntimeCircuitBreaker(state, metrics)` recommends safe circuit-breaker handling. It never performs automatic state transitions; an open circuit requires operator review before half-open, and half-open permits one probe only.
+
+These functions validate supplied evidence; they do not independently verify a live runtime, measure real capacity, manage credentials, implement a network allowlist, configure TLS, enforce tenant isolation, or provide monitoring. Those controls must be implemented and independently tested in the eventual runtime deployment. Do not pass customer content or real credentials to these helpers or tests.
+
+Run the synthetic deterministic test:
+
+```sh
+node scripts/test-ai-investigator-runtime-readiness.js
+```
+
+This milestone does not activate a provider, connect to Ollama or another runtime, add an API route, process customer data, or alter production configuration.
