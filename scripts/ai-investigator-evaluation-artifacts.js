@@ -1,7 +1,6 @@
 // Builds immutable local evaluation artifact records and proposed registry updates.
 // Pure validation only: no file writes, inference, network, database, or API access.
 import { createHash } from 'node:crypto';
-import { compareInvestigatorEvaluationManifests } from './ai-investigator-evaluation-manifest.js';
 import { createInvestigatorModelRegistry } from './ai-investigator-model-registry.js';
 
 function canonicalize(value) {
@@ -26,8 +25,9 @@ export function buildInvestigatorEvaluationArtifact(report, manifest, registry) 
     promptVersion: reproducibility.promptVersion, hardware: reproducibility.hardware,
     quantization: reproducibility.quantization, sampling: reproducibility.sampling, models: modelMetadata
   };
-  const verified = compareInvestigatorEvaluationManifests(manifest, manifest);
-  if (!verified.ok || digest(report) !== manifest.reportDigest) return fail('Report digest does not match the supplied manifest.');
+  if (digest(report) !== manifest.reportDigest) return fail('Report digest does not match the supplied manifest.');
+  const expectedEvaluationId = digest({ reproducibility: canonicalize(reproducibility), reportDigest: manifest.reportDigest });
+  if (expectedEvaluationId !== manifest.evaluationId) return fail('Evaluation ID does not match the manifest contents.');
   if (reproducibility.scenarioVersion !== report.scenarioVersion || reproducibility.runsPerScenario !== report.runsPerScenario) return fail('Report scenario version or repetition count does not match the manifest.');
   const modelNames = (report.models || []).map(item => item?.model);
   if (!Array.isArray(report.models) || !report.models.length || modelNames.some(name => typeof name !== 'string') || new Set(modelNames).size !== modelNames.length) return fail('Report model identifiers must be present and unique.');
