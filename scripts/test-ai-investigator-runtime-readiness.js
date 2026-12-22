@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { validatePrivateRuntimeOperationalConfig, assessPrivateRuntimeHealth, assessPrivateRuntimeCapacity, assessPrivateRuntimeCircuitBreaker } from './ai-investigator-runtime-readiness.js';
+import { validatePrivateRuntimeOperationalConfig, assessPrivateRuntimeHealth, assessPrivateRuntimeCapacity, assessPrivateRuntimeCircuitBreaker } from '../src/ai/runtime-readiness.js';
 
 const config = {
   endpoint: 'https://inference.internal.example', authToken: 'synthetic-test-token',
