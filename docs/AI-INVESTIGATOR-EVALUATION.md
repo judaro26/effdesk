@@ -248,3 +248,17 @@ node scripts/test-ai-investigator-evaluation-artifacts.js
 ```
 
 This pipeline is local-only and synthetic-only. It performs no inference, network calls, database access, EffDesk API calls, or customer-data processing.
+
+## Human-review workspace and explicit decisions
+
+After creating an immutable evaluation artifact, build a local review workspace from the raw synthetic report, artifact, and local model registry:
+
+```sh
+node scripts/create-ai-investigator-review-workspace.js investigator-report.json investigator-artifact.json docs/ai-investigator-model-registry.json investigator-review-workspace.json
+```
+
+The workspace verifies the report digest, evaluation identity, scenario version, model summaries, and exact model revisions against the registry. It presents each synthetic scenario's model analysis, protocol result, latency, and review focus alongside blank score fields for the six quality dimensions. Reviewers can inspect the model output and complete the scorecard without running inference again.
+
+Submit a completed scorecard to `validateInvestigatorHumanReview(workspace, scorecard, decisions, registry)`. The scorecard must cover the exact scenario/repetition set and preserve protocol outcomes. The separate `decisions` object must contain an explicit `pass` or `fail` for each exact model identifier. A model with any protocol failure cannot pass human review. The validator creates an immutable review record and proposed registry updates; it does not mutate the registry or write files. Apply any proposed registry update only after deliberate human inspection.
+
+A human quality pass moves a candidate to `evaluated`, not production-approved. A fail rejects it. Deployment review remains pending and separate. The review record explicitly keeps `deploymentApproved` and `inferenceEnabled` false. This workflow remains local-only and synthetic-only; never put customer tickets, real machine metadata, or model outputs derived from customer data into repository files.
