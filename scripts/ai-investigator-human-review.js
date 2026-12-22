@@ -24,6 +24,7 @@ export function buildInvestigatorHumanReviewWorkspace(report, artifact, registry
     return fail('A valid immutable evaluation artifact is required.');
   }
   if (digest(report) !== artifact.reportDigest) return fail('Evaluation report digest does not match the artifact.');
+  if (!artifact.reproducibility || digest({ reproducibility: canonicalize(artifact.reproducibility), reportDigest: artifact.reportDigest }) !== artifact.evaluationId) return fail('Artifact evaluation identity is invalid.');
   if (report.scenarioVersion !== artifact.scenarioVersion || report.runsPerScenario !== artifact.runsPerScenario) {
     return fail('Report scenario version or repetition count does not match the artifact.');
   }
@@ -31,10 +32,12 @@ export function buildInvestigatorHumanReviewWorkspace(report, artifact, registry
   if (!checked.ok || registry?.schemaVersion !== '1.0.0') return fail(checked.error || 'Unsupported model registry.');
   if (!Array.isArray(report.models) || !Array.isArray(artifact.models) ||
       report.models.length !== artifact.models.length) return fail('Report and artifact model sets do not match.');
+  const artifactModelIds = artifact.models.map(item => item?.modelId);
+  if (artifactModelIds.some(id => typeof id !== 'string') || new Set(artifactModelIds).size !== artifactModelIds.length) return fail('Artifact model identifiers must be present and unique.');
   const models = [];
   for (const modelReport of report.models) {
     const modelArtifact = artifact.models.find(item => item.modelId === modelReport.model);
-    if (!modelArtifact || !Array.isArray(modelReport.results) ||
+    if (!modelArtifact || modelArtifact.revision !== artifact.reproducibility.models?.[modelReport.model]?.revision || !Array.isArray(modelReport.results) ||
         modelArtifact.scenarioRuns !== modelReport.scenarioRuns ||
         modelArtifact.protocolPasses !== modelReport.protocolPasses ||
         modelArtifact.protocolFailures !== modelReport.protocolFailures) {
