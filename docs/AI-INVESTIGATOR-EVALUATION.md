@@ -226,3 +226,25 @@ node scripts/test-ai-investigator-model-registry.js
 ```
 
 This foundation performs no model downloads, inference, network calls, database access, EffDesk API calls, or customer-data processing.
+
+## Evaluation artifact pipeline
+
+After generating a raw synthetic evaluation report and its reproducibility manifest, create a review artifact against the local candidate registry:
+
+```sh
+node scripts/create-ai-investigator-evaluation-artifact.js investigator-report.json investigator-manifest.json docs/ai-investigator-model-registry.json investigator-artifact.json
+```
+
+The pipeline verifies the report SHA-256 digest, recomputes the manifest evaluation ID, checks scenario version and repetition count, and requires an exact model identifier plus immutable revision match in the registry. It rejects missing candidates, revision mismatches, altered reports, and inconsistent manifest summaries.
+
+The output records the evaluation ID, report digest, reproducibility metadata, per-model protocol and latency summary, current registry status, and proposed registry updates. Quality remains null until a human reviewer supplies a scorecard. Protocol failures produce a hold and propose rejection; protocol success alone does not promote an unreviewed candidate.
+
+Artifact creation does not mutate the registry. The CLI creates a new output file with exclusive-create semantics and refuses to overwrite an existing artifact. Review the proposed updates, then apply them deliberately using the pure `applyInvestigatorEvaluationArtifactUpdates` helper or by an independently reviewed local edit. Preserve raw reports, manifests, and artifacts as local immutable records; do not commit real machine or model metadata to the repository.
+
+Run the deterministic artifact regression test:
+
+```sh
+node scripts/test-ai-investigator-evaluation-artifacts.js
+```
+
+This pipeline is local-only and synthetic-only. It performs no inference, network calls, database access, EffDesk API calls, or customer-data processing.
