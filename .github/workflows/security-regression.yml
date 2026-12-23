@@ -62,6 +62,9 @@ jobs:
       - name: Test Investigator deployment-readiness evidence gate
         run: node scripts/test-ai-investigator-deployment-readiness.js
 
+      - name: Test Investigator private runtime operational readiness
+        run: node scripts/test-ai-investigator-runtime-readiness.js
+
       - name: Test concurrent migration safety
         run: node scripts/test-migration-lock.js
 
