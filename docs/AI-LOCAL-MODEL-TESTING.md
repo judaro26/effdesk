@@ -14,6 +14,17 @@ This is an opt-in developer experiment. It runs a model on the developer's own m
 
 Ollama is a separate local application. Its model downloads require an internet connection when pulling a model, but the inference request made by this harness is sent to the local loopback service.
 
+## Read-only preflight
+
+Before running a model, check whether the local Ollama service is responding and whether the exact model tag is installed:
+
+```sh
+node scripts/check-local-ai-runtime.js
+node scripts/check-local-ai-runtime.js <exact-model-tag>
+```
+
+The preflight makes two read-only requests to the fixed loopback address: `/api/version` and `/api/tags`. It does not download, load, or execute a model. With a model argument, it exits unsuccessfully if that exact tag is not present. A successful preflight means only that the local service and model listing are available; it does not prove model quality or runtime security.
+
 ## Run locally
 
 1. Install Ollama for your operating system from the official Ollama website and start the local service.
@@ -35,9 +46,10 @@ The command prints the model name and the validated analysis of the synthetic ti
 
 ## Tests
 
-The harness itself is covered by a mocked local-service test and does not require Ollama or download a model:
+The preflight and harness are covered by mocked tests and do not require Ollama or download a model:
 
 ```sh
+node scripts/test-local-ai-runtime.js
 node scripts/test-local-ai-investigator.js
 npm test
 ```
