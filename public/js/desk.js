@@ -3214,11 +3214,19 @@
       f.sig = el('textarea', { 'aria-label': 'Signature', placeholder: 'Signature added to every reply', maxlength: '1000' }); f.sig.value = m.signature || '';
       var ro = role === 'owner' || role === 'admin';
       var csatBox = el('input', { type: 'checkbox', 'aria-label': 'Ask customers to rate their support', 'data-csat-on': '1' }); csatBox.checked = m.csatOn !== false; csatBox.addEventListener('change', function () { var on = csatBox.checked; api('csat-set', { on: on }).then(function (r) { if (!r.ok) { csatBox.checked = !on; return say(r.body.error, true); } m.csatOn = on; say(on ? 'Customers will be asked to rate solved tickets.' : 'Rating requests are off.'); }); });
+      var cs = m.csatSettings || { delayHours: 0, message: '' };
+      f.csatDelay = sel('Survey timing', String(cs.delayHours || 0), [['0', 'When the ticket is solved'], ['24', '24 hours after the ticket is solved'], ['72', '72 hours after the ticket is solved']], function (v) { cs.delayHours = Number(v); });
+      f.csatMessage = el('textarea', { 'aria-label': 'Custom survey invitation message', placeholder: 'Optional message included in the survey email', maxlength: '500', rows: '3' }); f.csatMessage.value = cs.message || '';
       return el('div', { class: 'page' }, el('h2', {}, 'Email settings'),
         el('p', { class: 'm' }, 'Customers write to ' + (m.inbox || m.suggestedInbox) + '@' + m.domain + '. Forward your existing support mailbox there to bring that mail in too.'),
         el('div', { class: 'bar' }, f.inbox, el('span', { class: 'm' }, '@' + m.domain)), el('div', { class: 'bar' }, f.mode), m.replyMode === 'custom' ? el('div', { class: 'bar' }, f.replyTo) : null,
         el('div', { class: 'bar' }, f.fromName), f.sig,
         ro ? el('label', { class: 'bar m' }, csatBox, ' Ask customers to rate their support when a ticket is solved') : null,
+        ro ? el('h3', {}, 'Customer satisfaction surveys') : null,
+        ro ? el('p', { class: 'm' }, 'Surveys use a fixed five-point scale. Timing and invitation copy apply to new surveys; previously queued surveys keep their scheduled delivery time.') : null,
+        ro ? el('div', { class: 'bar' }, f.csatDelay) : null,
+        ro ? f.csatMessage : null,
+        ro ? el('div', { class: 'bar' }, el('button', { class: 'btn l', type: 'button', 'data-csat-settings-save': '1', onclick: function () { api('csat-settings-save', { delayHours: Number(f.csatDelay.value), message: f.csatMessage.value }).then(function (r) { if (!r.ok || !r.body.ok) return say((r.body && r.body.error) || 'Could not save survey settings.', true); m.csatSettings = r.body.settings; say('Customer satisfaction settings saved.'); }); } }, 'Save survey settings')) : null,
         ro ? el('div', { class: 'bar' }, el('button', { class: 'btn', type: 'button', 'data-mail-save': '1', onclick: function () { api('mail-save', { inbox: f.inbox.value, replyMode: m.replyMode, replyTo: f.replyTo.value, fromName: f.fromName.value, signature: f.sig.value }).then(function (r) { if (!r.ok) return say(r.body.error, true); settings = r.body; say('Email settings saved.'); }); } }, 'Save'), el('button', { class: 'btn l', type: 'button', onclick: function () { settings = null; draw(); } }, 'Close')) : el('p', { class: 'm' }, 'Only an owner or an admin can change these.'));
     }
     function articlesPane() {
