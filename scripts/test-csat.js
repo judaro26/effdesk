@@ -70,7 +70,8 @@ check('with surveys off nothing is sent', outbox.filter(m => /How did we do/.tes
 check('only workspace admins can change CSAT timing and invitation copy', (await A(ann, 'csat-settings-save', { delayHours: 24, message: 'We appreciate your feedback.' })).status === 403);
 const savedCsat = await A(olivia, 'csat-settings-save', { delayHours: 24, message: 'We appreciate your feedback.' });
 check('CSAT settings validate and persist a supported delay and bounded custom message', savedCsat.status === 200 && savedCsat.body.settings.delayHours === 24 && savedCsat.body.settings.message === 'We appreciate your feedback.');
-check('unsupported CSAT delay values are rejected', (await A(olivia, 'csat-settings-save', { delayHours: 12, message: 'Nope' })).body.ok === false);
+const invalidCsatDelay = await A(olivia, 'csat-settings-save', { delayHours: 12, message: 'Nope' });
+check('unsupported CSAT delay values are rejected with a client error', invalidCsatDelay.status === 400 && /allowed survey delay/i.test(invalidCsatDelay.body.error || ''));
 await A(olivia, 'csat-set', { on: true });
 const t3 = (await A(olivia, 'create', { subject: 'Window', body: 'draft', requesterEmail: 'w@example.com' })).body.ticket; outbox.length = 0;
 await A(olivia, 'update', { number: t3.number, patch: { status: 'solved' } });
