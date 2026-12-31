@@ -30,10 +30,12 @@ export async function surveyIfSolved(pool, mailer, env, orgId, number, { portal 
   } catch (e) { console.warn('csat queue error:', e.message); return { sent: false, queued: false }; }
 }
 export async function rate(pool, orgId, number, rating, comment) {
-  const val = rating === 'good' ? 1 : rating === 'bad' ? 0 : null; if (val === null) return false;
+  const legacy = rating === 'good' ? 5 : rating === 'bad' ? 1 : null;
+  const parsed = legacy === null ? Number(rating) : legacy;
+  const val = Number.isInteger(parsed) && parsed >= 1 && parsed <= 5 ? parsed : null; if (val === null) return false;
   const text = String(comment || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, 1000);
   return withOrg(pool, orgId, async c => (await c.query('update csat_ratings set rating = $3, comment = $4, rated_at = now() where org_id = $1 and ticket_id = (select id from tickets where org_id = $1 and number = $2)', [orgId, Number(number) || 0, val, text])).rowCount > 0);
 }
 export async function ratingOf(pool, orgId, number) {
-  return withOrg(pool, orgId, async c => { const r = (await c.query('select r.rating, r.comment, r.rated_at from csat_ratings r join tickets t on t.id = r.ticket_id where r.org_id = $1 and t.number = $2', [orgId, Number(number) || 0])).rows[0]; return r && r.rating !== null ? { good: r.rating === 1, comment: r.comment, ratedAt: r.rated_at } : null; });
+  return withOrg(pool, orgId, async c => { const r = (await c.query('select r.rating, r.comment, r.rated_at from csat_ratings r join tickets t on t.id = r.ticket_id where r.org_id = $1 and t.number = $2', [orgId, Number(number) || 0])).rows[0]; return r && r.rating !== null ? { rating: Number(r.rating), good: Number(r.rating) >= 4, comment: r.comment, ratedAt: r.rated_at } : null; });
 }
