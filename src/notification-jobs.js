@@ -37,9 +37,10 @@ export async function deliverCsatSurveyJob(pool, mailer, env, orgId, payload, jo
     const ticket = (await c.query('select id, number, subject, requester_email, requester_name from tickets where org_id=$1 and number=$2', [orgId, number])).rows[0];
     if (!ticket || !ticket.requester_email) return null;
     const org = (await c.query('select name, slug from "organization" where id=$1', [orgId])).rows[0];
-    return org ? { ticket, org } : null;
+    const settings = (await c.query('select csat_on, csat_message from org_settings where org_id=$1', [orgId])).rows[0] || {};
+    return org ? { ticket, org, settings } : null;
   });
-  if (!data) return { skipped: true };
+  if (!data || data.settings.csat_on === false) return { skipped: true };
   if (!mailer || typeof mailer.csat !== 'function') throw new Error('CSAT mailer is unavailable.');
   const base = String(payload.portal || (PRODUCT.appUrl + '/help/' + data.org.slug));
   const surveyUrl = base + '/csat/' + data.ticket.number + '?t=' + csatToken(env, orgId, data.ticket.number);
@@ -47,6 +48,7 @@ export async function deliverCsatSurveyJob(pool, mailer, env, orgId, payload, jo
     orgName: data.org.name, number: data.ticket.number, subject: data.ticket.subject,
     name: String(data.ticket.requester_name || '').split(' ')[0],
     good: surveyUrl,
+    message: String(data.settings.csat_message || '').slice(0, 500),
     idempotencyKey: 'csat-survey-job:' + String(job.id || '')
   });
   return { sent: true };
