@@ -42,11 +42,11 @@ export async function deliverCsatSurveyJob(pool, mailer, env, orgId, payload, jo
   if (!data) return { skipped: true };
   if (!mailer || typeof mailer.csat !== 'function') throw new Error('CSAT mailer is unavailable.');
   const base = String(payload.portal || (PRODUCT.appUrl + '/help/' + data.org.slug));
-  const link = rating => base + '/csat/' + data.ticket.number + '?t=' + csatToken(env, orgId, data.ticket.number) + '&r=' + rating;
+  const surveyUrl = base + '/csat/' + data.ticket.number + '?t=' + csatToken(env, orgId, data.ticket.number);
   await mailer.csat(data.ticket.requester_email, {
     orgName: data.org.name, number: data.ticket.number, subject: data.ticket.subject,
     name: String(data.ticket.requester_name || '').split(' ')[0],
-    good: link('good'), bad: link('bad'),
+    good: surveyUrl,
     idempotencyKey: 'csat-survey-job:' + String(job.id || '')
   });
   return { sent: true };
