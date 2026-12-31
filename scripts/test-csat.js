@@ -67,4 +67,14 @@ check('only an admin can switch surveys off, and it shows in the email settings'
 const t2 = (await A(olivia, 'create', { subject: 'Door', body: 'x', requesterEmail: 'tom@example.com' })).body.ticket; outbox.length = 0;
 await A(olivia, 'update', { number: t2.number, patch: { status: 'solved' } });
 check('with surveys off nothing is sent', outbox.filter(m => /How did we do/.test(m.subject)).length === 0);
+check('only workspace admins can change CSAT timing and invitation copy', (await A(ann, 'csat-settings-save', { delayHours: 24, message: 'We appreciate your feedback.' })).status === 403);
+const savedCsat = await A(olivia, 'csat-settings-save', { delayHours: 24, message: 'We appreciate your feedback.' });
+check('CSAT settings validate and persist a supported delay and bounded custom message', savedCsat.status === 200 && savedCsat.body.settings.delayHours === 24 && savedCsat.body.settings.message === 'We appreciate your feedback.');
+check('unsupported CSAT delay values are rejected', (await A(olivia, 'csat-settings-save', { delayHours: 12, message: 'Nope' })).body.ok === false);
+const t3 = (await A(olivia, 'create', { subject: 'Window', body: 'draft', requesterEmail: 'w@example.com' })).body.ticket; outbox.length = 0;
+await A(olivia, 'update', { number: t3.number, patch: { status: 'solved' } });
+const delayed = await withOrg(pool, acme.id, c => c.query("select run_at from background_jobs where org_id=$1 and job_type='email.csat_survey' and idempotency_key=$2", [acme.id, 'csat-ticket:' + t3.id]));
+check('configured CSAT delay schedules delivery without sending immediately', delayed.rows.length === 1 && new Date(delayed.rows[0].run_at).getTime() > Date.now() + 23 * 60 * 60 * 1000 && outbox.filter(m => /How did we do/.test(m.subject)).length === 0);
+await deliverCsatSurveyJob(pool, mailer, ENV, acme.id, { number: t3.number }, { id: 'manual-csat-copy-test' });
+check('custom CSAT invitation copy is included in the survey email', outbox.some(m => m.html.includes('We appreciate your feedback.')));
 done();
