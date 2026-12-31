@@ -71,6 +71,7 @@ check('only workspace admins can change CSAT timing and invitation copy', (await
 const savedCsat = await A(olivia, 'csat-settings-save', { delayHours: 24, message: 'We appreciate your feedback.' });
 check('CSAT settings validate and persist a supported delay and bounded custom message', savedCsat.status === 200 && savedCsat.body.settings.delayHours === 24 && savedCsat.body.settings.message === 'We appreciate your feedback.');
 check('unsupported CSAT delay values are rejected', (await A(olivia, 'csat-settings-save', { delayHours: 12, message: 'Nope' })).body.ok === false);
+await A(olivia, 'csat-set', { on: true });
 const t3 = (await A(olivia, 'create', { subject: 'Window', body: 'draft', requesterEmail: 'w@example.com' })).body.ticket; outbox.length = 0;
 await A(olivia, 'update', { number: t3.number, patch: { status: 'solved' } });
 const delayed = await withOrg(pool, acme.id, c => c.query("select run_at from background_jobs where org_id=$1 and job_type='email.csat_survey' and idempotency_key=$2", [acme.id, 'csat-ticket:' + t3.id]));
