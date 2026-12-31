@@ -45,7 +45,7 @@ import { listMonitoringAlertConnections, createMonitoringAlertConnection, revoke
 import { listScimTokens, createScimToken, revokeScimToken } from './scim.js';
 import { listRules, saveRule, deleteRule, runTriggers } from './triggers.js';
 import { getLifecyclePolicy, saveLifecyclePolicy } from './ticket-lifecycle.js';
-import { surveyIfSolved, rate, tokenOk, csatOn, setCsatOn, ratingOf } from './csat.js';
+import { surveyIfSolved, rate, tokenOk, csatOn, setCsatOn, getCsatSettings, setCsatSettings, ratingOf } from './csat.js';
 import { listTokens, createToken, deleteToken, authenticate } from './api.js';
 import { requesterEmailBlocked } from './blocklist.js';
 import { info as logInfo, annotate } from './log.js';
@@ -179,7 +179,7 @@ export async function paddleWebhook(req, { pool, env = process.env, now = Date.n
 
 // the agent desk: ONE door, POST {orgId, action, ...}. Every member of the organization may work tickets; the organization is checked on every call.
 // changes that go into the audit log without further ado (team and plan changes write their own entries)
-const AUDITED = new Set(['help-settings-save', 'custom-domain-add', 'custom-domain-refresh', 'custom-domain-delete', 'wstatus-component-save', 'wstatus-component-delete', 'wstatus-incident-create', 'wstatus-incident-update', 'wstatus-incident-delete', 'status-save', 'status-delete', 'queue-save', 'queue-delete', 'macro-save', 'macro-delete', 'rule-save', 'rule-delete', 'lifecycle-save', 'token-create', 'token-delete', 'webhook-save', 'webhook-delete', 'integration-connect', 'integration-test', 'integration-disconnect', 'scim-token-create', 'scim-token-revoke', 'incident-provider-create', 'incident-provider-revoke', 'monitoring-alert-create', 'monitoring-alert-revoke', 'sla-save', 'sla-hours-save', 'field-save', 'field-delete', 'ticket-sidebar-layout-save', 'sso-save', 'sso-delete', 'chat-save', 'mail-save', 'client-save', 'client-delete', 'contact-save', 'article-delete', 'migrate-run', 'role-save', 'role-delete', 'routing-save', 'whatsapp-save', 'whatsapp-delete', 'whatsapp-template-save', 'whatsapp-template-delete', 'form-save', 'form-delete', 'role-assign', 'approval-decide', 'task-update', 'itsm-incident-save', 'itsm-service-save', 'itsm-change-save', 'itsm-change-decide', 'merge', 'bulk', 'edit-message', 'delete-file']);
+const AUDITED = new Set(['help-settings-save', 'csat-settings-save', 'custom-domain-add', 'custom-domain-refresh', 'custom-domain-delete', 'wstatus-component-save', 'wstatus-component-delete', 'wstatus-incident-create', 'wstatus-incident-update', 'wstatus-incident-delete', 'status-save', 'status-delete', 'queue-save', 'queue-delete', 'macro-save', 'macro-delete', 'rule-save', 'rule-delete', 'lifecycle-save', 'token-create', 'token-delete', 'webhook-save', 'webhook-delete', 'integration-connect', 'integration-test', 'integration-disconnect', 'scim-token-create', 'scim-token-revoke', 'incident-provider-create', 'incident-provider-revoke', 'monitoring-alert-create', 'monitoring-alert-revoke', 'sla-save', 'sla-hours-save', 'field-save', 'field-delete', 'ticket-sidebar-layout-save', 'sso-save', 'sso-delete', 'chat-save', 'mail-save', 'client-save', 'client-delete', 'contact-save', 'article-delete', 'migrate-run', 'role-save', 'role-delete', 'routing-save', 'whatsapp-save', 'whatsapp-delete', 'whatsapp-template-save', 'whatsapp-template-delete', 'form-save', 'form-delete', 'role-assign', 'approval-decide', 'task-update', 'itsm-incident-save', 'itsm-service-save', 'itsm-change-save', 'itsm-change-decide', 'merge', 'bulk', 'edit-message', 'delete-file']);
 const LIGHT_OK = new Set(['help-settings-get', 'presence', 'availability-get', 'availability-set', 'ai-summary', 'fields-list', 'init', 'list', 'get', 'note', 'follow', 'dashboard', 'agents', 'prefs-save', 'ticket-prefs-save', 'article-list', 'article-get', 'mail-get', 'global-search', 'contact-list', 'contact-get', 'approval-get', 'tasks-list']);
 export async function tickets(req, { pool, auth, mailer, store, env = process.env }) {
   if (req.method !== 'POST') return json(405, { error: 'Method not allowed.' });
@@ -655,8 +655,9 @@ export async function tickets(req, { pool, auth, mailer, store, env = process.en
     }
     case 'chat-get': if ((g = need('live_chat'))) return g; r = { ok: true, settings: await chatSettings(pool, orgId) }; break;
     case 'chat-save': if ((g = adminOnly())) return g; if ((g = need('live_chat'))) return g; r = await saveChatSettings(pool, orgId, b); break;
-    case 'mail-get': r = await getMailSettings(pool, orgId, env); r.csatOn = await csatOn(pool, orgId); break;
+    case 'mail-get': r = await getMailSettings(pool, orgId, env); r.csatOn = await csatOn(pool, orgId); r.csatSettings = await getCsatSettings(pool, orgId); break;
     case 'csat-set': if ((g = adminOnly())) return g; await setCsatOn(pool, orgId, b.on === true); r = { ok: true, csatOn: b.on === true }; break;
+    case 'csat-settings-save': if ((g = adminOnly())) return g; r = await setCsatSettings(pool, orgId, b); break;
     case 'mail-save': if (role !== 'owner' && role !== 'admin') return json(403, { error: 'Only an owner or an admin can change the email settings.' }); r = await saveMailSettings(pool, orgId, b, env); break;
     case 'note': {
       r = await addMessage(pool, orgId, actor, b.number, { body: b.body, htmlBody: b.html, internal: true });
