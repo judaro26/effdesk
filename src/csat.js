@@ -6,13 +6,15 @@ import { PRODUCT } from './config.js';
 import { enqueueJob } from './jobs.js';
 export const csatToken = (env, orgId, number) => crypto.createHmac('sha256', String(env.BETTER_AUTH_SECRET || '')).update(`csat:${orgId}:${number}`).digest('base64url').slice(0, 22);
 export const tokenOk = (env, orgId, number, t) => { const a = Buffer.from(csatToken(env, orgId, number)), b = Buffer.from(String(t || '')); return !!env.BETTER_AUTH_SECRET && a.length === b.length && crypto.timingSafeEqual(a, b); };
-export const csatOn = async (pool, orgId) => withOrg(pool, orgId, async c => ((await c.query('select csat_on from org_settings where org_id = $1', [orgId])).rows[0] || { csat_on: true }).csat_on);
+export const getCsatSettings = async (pool, orgId) => withOrg(pool, orgId, async c => { const row = (await c.query('select csat_on, csat_delay_hours, csat_message from org_settings where org_id = $1', [orgId])).rows[0] || {}; return { enabled: row.csat_on !== false, delayHours: [0, 24, 72].includes(Number(row.csat_delay_hours)) ? Number(row.csat_delay_hours) : 0, message: String(row.csat_message || '').slice(0, 500) }; });
+export const csatOn = async (pool, orgId) => (await getCsatSettings(pool, orgId)).enabled;
 export const setCsatOn = (pool, orgId, on) => withOrg(pool, orgId, c => c.query('insert into org_settings (org_id, csat_on) values ($1,$2) on conflict (org_id) do update set csat_on = $2', [orgId, !!on]));
+export async function setCsatSettings(pool, orgId, input = {}) { const delay = Number(input.delayHours), message = String(input.message || '').replace(/[\\u0000-\\u001f\\u007f]/g, ' ').trim().slice(0, 500); if (![0, 24, 72].includes(delay)) return { ok: false, error: 'Choose an allowed survey delay.' }; await withOrg(pool, orgId, c => c.query('insert into org_settings (org_id, csat_on, csat_delay_hours, csat_message) values ($1,true,$2,$3) on conflict (org_id) do update set csat_delay_hours=$2, csat_message=$3', [orgId, delay, message])); return { ok: true, settings: await getCsatSettings(pool, orgId) }; }
 // after a ticket becomes solved: ask for a rating (never twice for one ticket)
 export async function surveyIfSolved(pool, mailer, env, orgId, number, { portal = '' } = {}) {
   if (!mailer || !mailer.csat) return { sent: false, queued: false };
   try {
-    if (!(await csatOn(pool, orgId))) return { sent: false, queued: false };
+    const settings = await getCsatSettings(pool, orgId); if (!settings.enabled) return { sent: false, queued: false };
     const data = await withOrg(pool, orgId, async c => {
       const ticket = (await c.query("select id, number, status, requester_email from tickets where org_id = $1 and number = $2", [orgId, Number(number) || 0])).rows[0];
       if (!ticket || ticket.status !== 'solved' || !ticket.requester_email) return null;
@@ -24,7 +26,8 @@ export async function surveyIfSolved(pool, mailer, env, orgId, number, { portal 
       type: 'email.csat_survey',
       payload: { number: Number(data.number), ...(portal ? { portal: String(portal).slice(0, 1000) } : {}) },
       idempotencyKey: 'csat-ticket:' + String(data.id),
-      maxAttempts: 8
+      maxAttempts: 8,
+      runAt: new Date(Date.now() + settings.delayHours * 60 * 60 * 1000)
     });
     return { sent: false, queued: !['failed', 'succeeded'].includes(job.status), jobId: job.id || null };
   } catch (e) { console.warn('csat queue error:', e.message); return { sent: false, queued: false }; }
