@@ -55,7 +55,7 @@ const tok = csatToken(ENV, acme.id, 1);
 const open1 = await web('GET', `/help/acme/csat/1?t=${tok}&r=bad`);
 check('opening the link shows the page with the choice picked, and records nothing', open1.status === 200 && /value="1" checked/.test(open1.text) && (await A(olivia, 'get', { number: 1 })).body.ticket.csat === null);
 check('a wrong or missing signature is a plain not-found', (await web('GET', '/help/acme/csat/1?t=nope&r=good')).status === 404 && (await web('GET', '/help/acme/csat/1')).status === 404 && (await web('POST', '/help/acme/csat/1', 't=nope&r=good')).status === 404);
-await withOrg(pool, acme.id, c => c.query("insert into webhooks (org_id,url,secret,events,kind) values ($1,'https://hooks.example.com/csat','test-secret',ARRAY['csat.submitted'],'json')", [acme.id]));
+await withOrg(pool, acme.id, c => c.query("insert into webhooks (org_id,url,secret,events,kind,active) values ($1,'https://hooks.example.com/csat','test-secret',ARRAY['csat.submitted'],'json',true)", [acme.id]));
 const post1 = await web('POST', '/help/acme/csat/1', `t=${tok}&r=bad&comment=${encodeURIComponent('Took too long <b>')}`);
 const csatHookJob = await withOrg(pool, acme.id, c => c.query("select payload from background_jobs where org_id=$1 and job_type='webhook.deliver' order by created_at desc limit 1", [acme.id]));
 const csatPayload = csatHookJob.rows[0]?.payload;
