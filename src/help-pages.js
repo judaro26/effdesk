@@ -69,9 +69,15 @@ export function ticketPage({ org, lang, base, data, csrf, note, bad }) {
 }
 export const notFoundPage = ({ org, lang, base }) => layout({ org, lang, title: T[lang].notFound, base, body: `<h1>${esc(T[lang].notFound)}</h1><p><a href="${base}?lang=${lang}">${esc(T[lang].backHelp)}</a></p>` });
 
-// the rating page (opened from the survey email): good or bad, a comment, one button. Nothing is recorded until the button is pressed.
-const CS = { en: { title: 'How did we do?', good: 'Good, I am happy with the support', bad: 'Bad, I am not happy', comment: 'Anything to add? (optional)', send: 'Send my rating', thanks: 'Thank you for your feedback.', again: 'You can change your rating by opening the link in the email again.' }, es: { title: '¿Cómo lo hicimos?', good: 'Bien, estoy satisfecho con la atención', bad: 'Mal, no estoy satisfecho', comment: '¿Algo que añadir? (opcional)', send: 'Enviar mi valoración', thanks: 'Gracias por tus comentarios.', again: 'Puedes cambiar tu valoración abriendo de nuevo el enlace del correo.' } };
-export const csatPage = ({ org, lang, base, number, token, pre, done }) => { const c = CS[lang] || CS.en; return layout({ org, lang, title: c.title, base, body: done ? `<h1>${esc(c.thanks)}</h1><p class="m">${esc(c.again)}</p>` : `<h1>${esc(c.title)}</h1><p class="m">#${esc(number)}</p><form method="post" action="${base}/csat/${esc(number)}?lang=${lang}"><input type="hidden" name="t" value="${esc(token)}"><p><label><input type="radio" name="r" value="good"${pre === 'good' ? ' checked' : ''} required> ${esc(c.good)}</label></p><p><label><input type="radio" name="r" value="bad"${pre === 'bad' ? ' checked' : ''}> ${esc(c.bad)}</label></p><p><label>${esc(c.comment)}<br><textarea name="comment" rows="4" maxlength="1000" style="width:100%"></textarea></label></p><p><button class="btn" type="submit">${esc(c.send)}</button></p></form>` }); };
+// The customer chooses one of five satisfaction levels. Nothing is recorded until submit.
+const CS = {
+  en: { title: 'How did we do?', prompt: 'How satisfied are you with the support you received?', labels: ['Very dissatisfied', 'Dissatisfied', 'Neutral', 'Satisfied', 'Very satisfied'], comment: 'Anything to add? (optional)', send: 'Send my rating', thanks: 'Thank you for your feedback.', again: 'You can change your rating by opening the link in the email again.' },
+  es: { title: '¿Cómo lo hicimos?', prompt: '¿Qué tan satisfecho estás con la atención que recibiste?', labels: ['Muy insatisfecho', 'Insatisfecho', 'Neutral', 'Satisfecho', 'Muy satisfecho'], comment: '¿Algo que añadir? (opcional)', send: 'Enviar mi valoración', thanks: 'Gracias por tus comentarios.', again: 'Puedes cambiar tu valoración abriendo de nuevo el enlace del correo.' }
+};
+export const csatPage = ({ org, lang, base, number, token, pre, done }) => {
+  const c = CS[lang] || CS.en, selected = pre === 'good' ? 5 : pre === 'bad' ? 1 : Number(pre);
+  return layout({ org, lang, title: c.title, base, body: done ? `<h1>${esc(c.thanks)}</h1><p class="m">${esc(c.again)}</p>` : `<h1>${esc(c.title)}</h1><p class="m">#${esc(number)}</p><form method="post" action="${base}/csat/${esc(number)}?lang=${lang}"><input type="hidden" name="t" value="${esc(token)}"><fieldset><legend>${esc(c.prompt)}</legend>${c.labels.map((label, i) => { const value = i + 1; return `<p><label><input type="radio" name="r" value="${value}"${selected === value ? ' checked' : ''}${value === 1 ? ' required' : ''}> ${value} — ${esc(label)}</label></p>`; }).join('')}</fieldset><p><label>${esc(c.comment)}<br><textarea name="comment" rows="4" maxlength="1000" style="width:100%"></textarea></label></p><p><button class="btn" type="submit">${esc(c.send)}</button></p></form>` });
+};
 
 // ---- request forms ----
 const RQ = {
