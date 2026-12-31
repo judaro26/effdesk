@@ -5,13 +5,13 @@ import crypto from 'node:crypto';
 import { withOrg } from './db.js';
 import { enqueueJob } from './jobs.js';
 import { publicAddress, guardedFetch } from './guard.js';
-export const EVENTS = ['ticket.created', 'ticket.updated', 'message.agent', 'message.customer', 'ticket.mentioned'];
+export const EVENTS = ['ticket.created', 'ticket.updated', 'message.agent', 'message.customer', 'ticket.mentioned', 'csat.submitted'];
 export const MAX_HOOKS = 10;
 export const KINDS = ['json', 'slack', 'teams', 'cliq'];
 // Slack and Teams only accept their own addresses, so a chat address cannot be pointed somewhere else
 const KIND_HOSTS = { slack: [/^hooks\.slack\.com$/, /^hooks\.slack-gov\.com$/], teams: [/\.webhook\.office\.com$/, /\.logic\.azure\.com$/, /^outlook\.office\.com$/, /\.powerplatform\.com$/], cliq: [/^cliq\.zoho\.(?:com|eu|in|jp)$/, /^cliq\.zoho\.com\.au$/] };
 export const hostOkFor = (kind, url) => !KIND_HOSTS[kind] || KIND_HOSTS[kind].some(re => re.test(new URL(url).hostname.toLowerCase()));
-const LABEL = { 'ticket.created': 'New ticket', 'ticket.updated': 'Ticket updated', 'message.agent': 'Agent replied', 'message.customer': 'Customer replied', 'ticket.mentioned': 'Teammate mentioned' };
+const LABEL = { 'ticket.created': 'New ticket', 'ticket.updated': 'Ticket updated', 'message.agent': 'Agent replied', 'message.customer': 'Customer replied', 'ticket.mentioned': 'Teammate mentioned', 'csat.submitted': 'Customer satisfaction submitted' };
 export const chatText = (event, t, extra = {}) => `${LABEL[event] || event}: #${t.number} ${t.subject} (${t.priority}, ${t.status}) from ${t.requester_name || t.requester_email}` + (extra.message && extra.message.body ? `\n> ${String(extra.message.body).replace(/\s+/g, ' ').slice(0, 300)}` : '') + (extra.by ? `\nBy ${extra.by}` : '');
 const teamsCard = text => ({ type: 'message', attachments: [{ contentType: 'application/vnd.microsoft.card.adaptive', content: { type: 'AdaptiveCard', version: '1.4', $schema: 'http://adaptivecards.io/schemas/adaptive-card.json', body: [{ type: 'TextBlock', text, wrap: true }] } }] });
 // only public https addresses: no localhost, no private ranges, no bare IP addresses, no internal names (a DNS name that points inside is not caught here; the call has a short timeout and sends no secrets of ours)
