@@ -130,4 +130,8 @@ check('ticket layout cache keys were bumped so clients receive the corrected CSS
   html.includes('desk-refresh.css?v=ticket-section-height-compact-20270101') &&
   !html.includes('desk-refresh.css?v=reports-analytics-refresh-20261203'));
 
+check('the shared editor script cache key is bumped for the Safari shortcut handler',
+  html.includes('article-editor.js?v=safari-keyup-shortcuts-20270101') &&
+  !html.includes('article-editor.js?v=compact-toolbar-20270101'));
+
 done();

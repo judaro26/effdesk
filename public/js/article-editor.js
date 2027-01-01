@@ -318,18 +318,58 @@
     ['keyup', 'mouseup', 'input'].forEach(function (e) { area.addEventListener(e, function () { updateTools(); countWords(); }); });
     area.addEventListener('focus', function () { try { doc.execCommand('styleWithCSS', false, true); } catch (e) { } });
     function activeBlock() {
-      var s = win.getSelection && win.getSelection(), n = s && s.anchorNode;
-      while (n && n !== area) { if (n.nodeType === 1 && /^(P|DIV|H[1-6]|LI|PRE|BLOCKQUOTE)$/.test(n.tagName)) return n; n = n.parentNode; }
+      var s = win.getSelection && win.getSelection(), n = s && (s.focusNode || s.anchorNode);
+      var rootCaretAtEnd = null;
+      if (!n) return null;
+      // Safari can place the caret on the contenteditable root itself. Resolve
+      // that child offset into a real node before searching for its block.
+      if (n === area) {
+        var offset = s.focusOffset == null ? s.anchorOffset : s.focusOffset;
+        var child = offset > 0 ? area.childNodes[offset - 1] : area.childNodes[0];
+        if (!child) return null;
+        rootCaretAtEnd = offset > 0;
+        try {
+          var rootRange = doc.createRange();
+          rootRange.selectNodeContents(child); rootRange.collapse(offset === 0);
+          s.removeAllRanges(); s.addRange(rootRange); n = child;
+        } catch (e) { return null; }
+      }
+      var cursor = n;
+      while (cursor && cursor !== area) {
+        if (cursor.nodeType === 1 && /^(P|DIV|H[1-6]|LI|PRE|BLOCKQUOTE)$/.test(cursor.tagName)) return cursor;
+        cursor = cursor.parentNode;
+      }
+      // Some WebKit editing paths leave typed text (or an inline wrapper)
+      // directly under the editable root instead of creating a paragraph.
+      var top = n;
+      while (top && top.parentNode !== area) top = top.parentNode;
+      if (!top || top === area) return null;
+      if (top.nodeType === 3 || (top.nodeType === 1 && /^(SPAN|B|STRONG|EM|I|U|A|FONT)$/.test(top.tagName))) {
+        var selectionRange = s && s.rangeCount ? s.getRangeAt(0).cloneRange() : null;
+        var paragraph = doc.createElement('p');
+        area.insertBefore(paragraph, top); paragraph.appendChild(top);
+        if (rootCaretAtEnd !== null) placeCaret(paragraph, rootCaretAtEnd);
+        else if (selectionRange && s) { try { s.removeAllRanges(); s.addRange(selectionRange); } catch (e) { } }
+        return paragraph;
+      }
       return null;
     }
-    function placeCaret(node) { var s = win.getSelection && win.getSelection(), r = doc.createRange(); if (!s) return; r.selectNodeContents(node); r.collapse(false); s.removeAllRanges(); s.addRange(r); }
+    function placeCaret(node, toEnd) { var s = win.getSelection && win.getSelection(), r = doc.createRange(); if (!s) return; r.selectNodeContents(node); r.collapse(toEnd === false); s.removeAllRanges(); s.addRange(r); }
     var shortcutComposing = false;
     function caretAtBlockEnd(block, selection) {
-      if (!selection || !selection.rangeCount || !selection.isCollapsed || !block.contains(selection.anchorNode)) return false;
+      var focusNode = selection && (selection.focusNode || selection.anchorNode);
+      var focusOffset = selection && (selection.focusOffset == null ? selection.anchorOffset : selection.focusOffset);
+      if (!selection || !selection.rangeCount || !selection.isCollapsed || !focusNode || !block.contains(focusNode)) return false;
       var remainder = doc.createRange();
-      try { remainder.selectNodeContents(block); remainder.setStart(selection.anchorNode, selection.anchorOffset); }
+      try { remainder.selectNodeContents(block); remainder.setStart(focusNode, focusOffset); }
       catch (e) { return false; }
       return !remainder.toString().replace(/[\u00a0\u200b]/g, '').length;
+    }
+    function notifyEditorChanged() {
+      // The ticket composer listens for input to save its draft. Re-dispatch
+      // after replacing the marker so it persists the transformed HTML, not
+      // the literal shortcut text that caused the transformation.
+      area.dispatchEvent(new win.Event('input', { bubbles: true }));
     }
     function applyTypedBlockShortcut() {
       if (shortcutComposing || sourceMode) return false;
@@ -342,22 +382,26 @@
         if (!block.parentNode) return false;
         block.parentNode.replaceChild(rule, block);
         rule.parentNode.insertBefore(next, rule.nextSibling);
-        placeCaret(next); updateTools(); countWords(); return true;
+        placeCaret(next); notifyEditorChanged(); updateTools(); countWords(); return true;
       }
       if (marker === String.fromCharCode(96, 96, 96)) {
         var pre = doc.createElement('pre'), code = doc.createElement('code');
         code.appendChild(doc.createTextNode('\u200b')); pre.appendChild(code);
         if (!block.parentNode) return false;
         block.parentNode.replaceChild(pre, block);
-        placeCaret(code); updateTools(); countWords(); return true;
+        placeCaret(code); notifyEditorChanged(); updateTools(); countWords(); return true;
       }
       return false;
     }
     area.addEventListener('compositionstart', function () { shortcutComposing = true; });
     area.addEventListener('compositionend', function () { shortcutComposing = false; applyTypedBlockShortcut(); });
-    // Use the resulting editable DOM and caret, not InputEvent.data/inputType.
-    // Safari and IME paths do not expose those fields consistently.
+    // Use the resulting editable DOM, not InputEvent.data/inputType. Retry on
+    // keyup as WebKit may expose the final caret only after the key event.
     area.addEventListener('input', function (ev) {
+      if (shortcutComposing || (ev && ev.isComposing)) return;
+      applyTypedBlockShortcut();
+    });
+    area.addEventListener('keyup', function (ev) {
       if (shortcutComposing || (ev && ev.isComposing)) return;
       applyTypedBlockShortcut();
     });
