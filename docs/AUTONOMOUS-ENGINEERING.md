@@ -13,6 +13,7 @@ Sentinel is deterministic monitoring only. It does not invoke an AI model.
 ### Schedule
 
 - GitHub Actions runs Sentinel every six hours, with a 12-hour lookback window so delayed scheduled runs are covered.
+- A separate Sentinel Watchdog workflow checks the Sentinel schedule hourly at minute 47, 30 minutes after the normal :17 schedule. It reports a failed latest scheduled run immediately, a run still active for more than 45 minutes, or a successful run older than 6.5 hours.
 - A manual run is available through GitHub Actions workflow dispatch and defaults to dry-run mode. Turn off the `dry_run` input only when intentionally creating public report issues.
 - Runs are limited to the repository's `main` branch.
 - The workflow has a five-minute timeout and does not install application dependencies.
@@ -69,6 +70,10 @@ This release monitors GitHub Actions failures and Netlify deployment statuses ex
 EffDesk already has structured, redacted application logging in `src/log.js` and aggregate Grafana OTLP export in `src/grafana-otlp.js`. Those are future signal sources, not part of this first monitor. A future adapter must use a dedicated read-only credential, strictly bounded aggregate queries, redaction, and explicit permission review. Do not add the production database URL or backup credentials to Sentinel.
 
 The current monitor creates a report issue, not a code fix. Every diagnosis, change, PR merge, and deployment remains a human-controlled step.
+
+### Sentinel Watchdog
+
+The Watchdog is a separate GitHub Actions workflow from Sentinel. It reads only run metadata for `.github/workflows/effdesk-sentinel.yml` on `main`. It creates one deduplicated public issue when the latest scheduled run fails, remains active beyond 45 minutes, or no successful run has completed within 6.5 hours. The hourly workflow uses the job-scoped GitHub token with `actions: read`, `contents: read` for checkout, and `issues: write`; it has no workflow-write, deployment, production, database, or AI access. Manual runs default to dry-run mode. The Watchdog can detect failures or missed runs of the Sentinel workflow while GitHub Actions is operating, but it cannot detect a platform-wide GitHub Actions scheduling outage that also prevents the Watchdog from running. That stronger guarantee would require an external heartbeat monitor.
 
 ## Next gated capabilities
 
