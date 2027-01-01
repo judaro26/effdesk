@@ -37,6 +37,25 @@ check('the reply composer starts with a viewport-adaptive writing area',
   desk.includes("root.matchMedia('(max-width: 760px)').matches ? 180") &&
   desk.includes('Math.min(260, Math.round((root.innerHeight || 900) * 0.24))'));
 
+check('the desktop global navigation band is shorter without changing mobile sticky navigation',
+  refresh.includes('@media(min-width:1001px)') &&
+  refresh.includes('height:56px;min-height:56px;max-height:56px') &&
+  refresh.includes('.deskapp .top #q{') &&
+  refresh.includes('height:34px;min-height:34px'));
+
+check('requester message cards use smaller padding and typography while agent replies stay unchanged',
+  refresh.includes('.deskapp .ticket .msg-row.in .msg-b.requester{') &&
+  refresh.includes('padding:9px 12px') &&
+  refresh.includes('.deskapp .ticket .msg-row.in .msg-b.requester .mt{') &&
+  refresh.includes('font-size:12px;line-height:1.5') &&
+  !refresh.includes('.deskapp .ticket .msg-row.in .msg-b.agent{'));
+
+check('inbound email HTML scales headings and paragraph spacing without removing formatting',
+  refresh.includes('.deskapp .ticket .msg-row.in .msg-b.requester .email-html h1{') &&
+  refresh.includes('font-size:22px!important') &&
+  refresh.includes('.deskapp .ticket .msg-row.in .msg-b.requester .email-html p{') &&
+  refresh.includes('margin-top:.42em!important'));
+
 check('reply modes and AI drafting actions share one compact composer heading',
   desk.includes("class: 'compose-head'") &&
   desk.includes("class: 'modes', role: 'tablist'") &&
@@ -127,7 +146,7 @@ check('reply tabs, AI controls, action buttons and editor rows can wrap',
 
 check('ticket layout cache keys were bumped so clients receive the corrected CSS',
   html.includes('desk-polish.css?v=ticket-workspace-density-20261231') &&
-  html.includes('desk-refresh.css?v=ticket-section-height-compact-20270101') &&
+  html.includes('desk-refresh.css?v=inbound-message-topbar-density-20270101') &&
   !html.includes('desk-refresh.css?v=reports-analytics-refresh-20261203'));
 
 check('the shared editor script cache key is bumped for the Safari shortcut handler',
