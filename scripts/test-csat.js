@@ -55,7 +55,26 @@ const tok = csatToken(ENV, acme.id, 1);
 const open1 = await web('GET', `/help/acme/csat/1?t=${tok}&r=bad`);
 check('opening the link shows the page with the choice picked, and records nothing', open1.status === 200 && /value="1" checked/.test(open1.text) && (await A(olivia, 'get', { number: 1 })).body.ticket.csat === null);
 check('a wrong or missing signature is a plain not-found', (await web('GET', '/help/acme/csat/1?t=nope&r=good')).status === 404 && (await web('GET', '/help/acme/csat/1')).status === 404 && (await web('POST', '/help/acme/csat/1', 't=nope&r=good')).status === 404);
+await withOrg(pool, acme.id, c => c.query("insert into webhooks (org_id,url,secret,events,kind,active) values ($1,'https://hooks.example.com/csat','test-secret',ARRAY['csat.submitted'],'json',true)", [acme.id]));
 const post1 = await web('POST', '/help/acme/csat/1', `t=${tok}&r=bad&comment=${encodeURIComponent('Took too long <b>')}`);
+const csatHookDiagnostics = await withOrg(pool, acme.id, async c => ({
+  hooks: (await c.query("select id,events,active from webhooks where org_id=$1", [acme.id])).rows,
+  ticket: (await c.query("select number from tickets where org_id=$1 and number=1", [acme.id])).rows,
+  jobs: (await c.query("select id,job_type,payload from background_jobs where org_id=$1 and job_type='webhook.deliver' order by created_at desc limit 5", [acme.id])).rows
+}));
+const csatPayload = csatHookDiagnostics.jobs[0]?.payload;
+console.log('[csat-webhook-test]', JSON.stringify({
+  postStatus: post1.status,
+  hooks: csatHookDiagnostics.hooks.map(h => ({ id: h.id, events: h.events, active: h.active })),
+  ticketFound: csatHookDiagnostics.ticket.length === 1,
+  recentWebhookJobs: csatHookDiagnostics.jobs.map(j => ({
+    id: j.id,
+    event: j.payload?.event,
+    hasRating: typeof j.payload?.body === 'string' && j.payload.body.includes('"rating":1'),
+    containsFreeText: typeof j.payload?.body === 'string' && j.payload.body.includes('Took too long')
+  }))
+}));
+check('CSAT submissions enqueue a tenant-scoped webhook with the five-point rating but no free-text comment', !!csatPayload && csatPayload.event === 'csat.submitted' && csatPayload.body.includes('"rating":1') && !csatPayload.body.includes('Took too long'));
 const g1 = (await A(olivia, 'get', { number: 1 })).body.ticket;
 check('pressing the button records the rating and comment, and the agent sees it', post1.status === 200 && /Thank you/.test(post1.text) && g1.csat.good === false && g1.csat.rating === 1 && g1.csat.comment === 'Took too long <b>');
 await web('POST', '/help/acme/csat/1', `t=${tok}&r=good&comment=`);
