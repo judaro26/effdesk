@@ -36,6 +36,8 @@ const workflowSource = readFileSync(new URL('../.github/workflows/effdesk-sentin
 const runnerSource = readFileSync(new URL('./run-sentinel.js', import.meta.url), 'utf8');
 assert.ok(workflowSource.includes("cron: '17 */6 * * *'"));
 assert.ok(workflowSource.includes("if: github.ref == 'refs/heads/main'"));
+assert.ok(workflowSource.includes('default: true'));
+assert.ok(workflowSource.includes("inputs.dry_run && 'true' || 'false'"));
 assert.ok(workflowSource.includes('actions: read'));
 assert.ok(workflowSource.includes('contents: read'));
 assert.ok(workflowSource.includes('issues: write'));
