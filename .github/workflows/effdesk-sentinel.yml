@@ -17,6 +17,7 @@ permissions:
   actions: read
   contents: read
   statuses: read
+  pull-requests: read
   issues: write
 
 concurrency:
