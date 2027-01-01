@@ -319,6 +319,7 @@
     area.addEventListener('focus', function () { try { doc.execCommand('styleWithCSS', false, true); } catch (e) { } });
     function activeBlock() {
       var s = win.getSelection && win.getSelection(), n = s && (s.focusNode || s.anchorNode);
+      var rootCaretAtEnd = null;
       if (!n) return null;
       // Safari can place the caret on the contenteditable root itself. Resolve
       // that child offset into a real node before searching for its block.
@@ -326,6 +327,7 @@
         var offset = s.focusOffset == null ? s.anchorOffset : s.focusOffset;
         var child = offset > 0 ? area.childNodes[offset - 1] : area.childNodes[0];
         if (!child) return null;
+        rootCaretAtEnd = offset > 0;
         try {
           var rootRange = doc.createRange();
           rootRange.selectNodeContents(child); rootRange.collapse(offset === 0);
@@ -346,12 +348,13 @@
         var selectionRange = s && s.rangeCount ? s.getRangeAt(0).cloneRange() : null;
         var paragraph = doc.createElement('p');
         area.insertBefore(paragraph, top); paragraph.appendChild(top);
-        if (selectionRange && s) { try { s.removeAllRanges(); s.addRange(selectionRange); } catch (e) { } }
+        if (rootCaretAtEnd !== null) placeCaret(paragraph, rootCaretAtEnd);
+        else if (selectionRange && s) { try { s.removeAllRanges(); s.addRange(selectionRange); } catch (e) { } }
         return paragraph;
       }
       return null;
     }
-    function placeCaret(node) { var s = win.getSelection && win.getSelection(), r = doc.createRange(); if (!s) return; r.selectNodeContents(node); r.collapse(false); s.removeAllRanges(); s.addRange(r); }
+    function placeCaret(node, toEnd) { var s = win.getSelection && win.getSelection(), r = doc.createRange(); if (!s) return; r.selectNodeContents(node); r.collapse(toEnd !== false); s.removeAllRanges(); s.addRange(r); }
     var shortcutComposing = false;
     function caretAtBlockEnd(block, selection) {
       var focusNode = selection && (selection.focusNode || selection.anchorNode);
