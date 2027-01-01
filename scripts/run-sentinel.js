@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { getSentinelConfig, buildSentinelReport, createSentinelIssue } from '../src/sentinel.js';
 import { buildNetlifyDeploymentFindings, buildNetlifyPullRequestFindings, createNetlifyDeploymentIssue } from '../src/sentinel-deployments.js';
 import { probeApplicationHealth, createApplicationHealthIssue } from '../src/sentinel-health.js';
+import { buildSentinelInvestigationPackets } from '../src/sentinel-investigator.js';
 
 const MAX_RESPONSE_BYTES = 2_000_000;
 const API_VERSION = '2022-11-28';
@@ -99,6 +100,7 @@ export async function runSentinel({ env = process.env, fetchImpl = globalThis.fe
     ...pullRequestDeploymentReport.selected.map(finding => ({ finding, build: createNetlifyDeploymentIssue, kind: 'netlify_pr_preview' })),
     ...healthSelected.map(finding => ({ finding, build: createApplicationHealthIssue, kind: 'application_health' }))
   ].slice(0, config.maxNewIssues);
+  const investigationPackets = buildSentinelInvestigationPackets(pending.map(item => ({ ...item.finding, kind: item.kind })));
   for (const item of pending) {
     const finding = item.finding;
     const issue = item.build(finding);
@@ -134,6 +136,7 @@ export async function runSentinel({ env = process.env, fetchImpl = globalThis.fe
     pullRequestDeploymentFailureCount: pullRequestDeploymentReport.findings.length,
     pullRequestDeploymentNewFindingCount: pullRequestDeploymentReport.selected.length,
     applicationHealth: { ok: applicationHealth.ok, status: applicationHealth.status, latencyMs: applicationHealth.latencyMs, failureCount: applicationHealth.finding ? 1 : 0, duplicateCount: healthDuplicate ? 1 : 0, newFindingCount: healthSelected.length },
+    investigationPackets: { mode: investigationPackets.mode, packetCount: investigationPackets.packetCount, signalCount: investigationPackets.acceptedSignalCount, inferenceEnabled: false },
     deferredCount: Math.max(0, report.newFindingCount + deploymentReport.selected.length + pullRequestDeploymentReport.selected.length + healthSelected.length - pending.length),
     created
   };
