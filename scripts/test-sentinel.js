@@ -10,21 +10,26 @@ import {
 import { runSentinel } from './run-sentinel.js';
 
 const now = Date.parse('2027-01-01T12:00:00.000Z');
-const baseRun = (overrides = {}) => ({
-  id: 12345,
-  workflow_id: 678,
-  name: 'Security regression tests',
-  status: 'completed',
-  conclusion: 'failure',
-  head_branch: 'main',
-  head_sha: 'a'.repeat(40),
-  event: 'push',
-  created_at: '2027-01-01T10:00:00.000Z',
-  run_started_at: '2027-01-01T10:00:01.000Z',
-  updated_at: '2027-01-01T10:05:00.000Z',
-  html_url: 'https://github.com/judaro26/effdesk/actions/runs/12345',
-  ...overrides
-});
+const baseRun = (overrides = {}) => {
+  const run = {
+    id: 12345,
+    workflow_id: 678,
+    name: 'Security regression tests',
+    status: 'completed',
+    conclusion: 'failure',
+    head_branch: 'main',
+    head_sha: 'a'.repeat(40),
+    event: 'push',
+    created_at: '2027-01-01T10:00:00.000Z',
+    run_started_at: '2027-01-01T10:00:01.000Z',
+    updated_at: '2027-01-01T10:05:00.000Z',
+    ...overrides
+  };
+  if (!Object.hasOwn(overrides, 'html_url')) {
+    run.html_url = 'https://github.com/judaro26/effdesk/actions/runs/' + run.id;
+  }
+  return run;
+};
 const response = (payload, status = 200) => ({
   ok: status >= 200 && status < 300,
   status,
