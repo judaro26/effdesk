@@ -124,6 +124,9 @@ export async function runSentinel({ env = process.env, fetchImpl = globalThis.fe
     deploymentFailureCount: deploymentReport.findings.length,
     deploymentDuplicateCount: deploymentReport.duplicateCount,
     deploymentNewFindingCount: deploymentReport.selected.length,
+    pullRequestsScanned: pullRequestDeploymentReport.pullRequestsScanned,
+    pullRequestDeploymentFailureCount: pullRequestDeploymentReport.findings.length,
+    pullRequestDeploymentNewFindingCount: pullRequestDeploymentReport.selected.length,
     deferredCount: Math.max(0, report.newFindingCount + deploymentReport.selected.length - pending.length),
     created
   };
