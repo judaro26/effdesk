@@ -241,6 +241,7 @@ const dryResult = await runSentinel({
     dryCalls.push(options.method || 'GET');
     if (url.includes('/actions/runs?')) return response({ total_count: 1, workflow_runs: [baseRun()] });
     if (url.includes('/commits/main/status')) return response({ sha: 'a'.repeat(40), statuses: [] });
+    if (url.includes('/pulls?state=open')) return response([]);
     if (url.includes('/issues?state=open')) return response([]);
     throw new Error('Dry-run must not post issues.');
   },
