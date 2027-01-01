@@ -111,14 +111,13 @@ check('typing *** immediately inserts a horizontal rule',
   area.querySelectorAll('hr').length === 1);
 
 reset();
-  /<hr\s*\/?\s*>/i.test(persistedHtml) && !/---/.test(persistedHtml));
+let persistedHtml = '';
 area.addEventListener('input', function () { persistedHtml = editor.getHtml(); });
 typeWithKeyupFallback('---');
 check('keyup fallback transforms --- even when no input event is delivered',
   area.querySelectorAll('hr').length === 1);
-
 check('shortcut transformation dispatches input after conversion so the ticket draft stores rich HTML',
-  /<hr\\s*\\/?\s*>/i.test(persistedHtml) && !/---/.test(persistedHtml));
+  /<hr\s*\/?\s*>/i.test(persistedHtml) && !/---/.test(persistedHtml));
 
 reset();
 typeWithKeyupFallback('```');
