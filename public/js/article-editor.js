@@ -1,8 +1,9 @@
-// public/js/article-editor.js: THE SHARED TICKET REPLY EDITOR. Formatting, tables, pictures, code blocks and safe HTML. Typing ---, ___ or *** inserts a divider immediately; typing three backticks opens a code block immediately. Enter remains a fallback. Browser input metadata is not required.
+// public/js/article-editor.js: SHARED RICH-TEXT EDITOR FOR TICKET REPLIES AND HELP ARTICLES. Common formatting stays in a compact primary ribbon; specialist formatting is available from More. Typing ---, ___ or *** inserts a divider immediately; typing three backticks opens a code block immediately. Enter remains a fallback.
 //   EffArticleEditor.create(doc, { html, canSource, canImport, upload(file) -> Promise<url>, importPdf(file) -> Promise<{ html, title }>, say(text, bad) }) -> { el, getHtml(), setHtml(html), clean(html) }
 //   Everything that enters the editor (stored text, pasted HTML, the source box, an import) passes through clean(): an inert parse with an allow-list, so nothing runs. The server cleans again before saving and before showing.
 (function (root) {
   'use strict';
+  var EDITOR_ID = 0;
   var TAGS = 'h2 h3 h4 p br hr strong b em i u s del sub sup code pre blockquote ul ol li a img figure figcaption table thead tbody tr th td div span iframe video details summary mark kbd caption colgroup col center small'.split(' ');
   var ATTRS = { a: ['href', 'title'], img: ['src', 'alt', 'width', 'height'], iframe: ['src', 'title'], video: ['src', 'controls'], td: ['colspan', 'rowspan'], th: ['colspan', 'rowspan'], col: ['span'], colgroup: ['span'] };
   var CLASSES = ['callout', 'info', 'tip', 'warning', 'danger', 'video', 'img-s', 'img-m', 'img-l', 'img-left', 'img-right', 'img-round', 'img-shadow', 'img-border', 'img-zoom', 'center', 'right', 'lead', 'steps', 'btn', 'tbl-striped', 'tbl-plain'];
@@ -268,6 +269,50 @@
     if (opts.canSource) row2.appendChild(el('button', { type: 'button', class: 'ed-btn', title: 'Edit the HTML', 'aria-label': 'Edit the HTML', 'aria-pressed': 'false', 'data-cmd': 'source', onclick: function () { run('source'); } }, 'HTML'));
     if (!opts.hideImport) row2.appendChild(el('button', { type: 'button', class: 'ed-btn' + (opts.canImport ? '' : ' locked'), title: opts.canImport ? 'Turn a PDF into an article' : 'Importing a PDF is part of the Team plan', 'aria-label': 'Import a PDF', 'data-cmd': 'pdf', onclick: function () { if (!opts.canImport) return say('Importing a PDF is part of the Team plan. Upgrade to use it.', true); run('pdf'); } }, opts.canImport ? 'Import PDF' : 'Import PDF (Team)'));
     var words = el('span', { class: 'ae-words m', 'aria-live': 'off' }, '0 words'); row2.appendChild(words);
+
+    // Keep common formatting actions one click away and fold the specialist
+    // word-processor controls into an optional secondary ribbon.
+    var commandNodes = Object.create(null);
+    [row1, row2].forEach(function (row) {
+      [].slice.call(row.querySelectorAll('[data-cmd]')).forEach(function (node) {
+        var key = node.getAttribute('data-cmd'), holder = node.closest('.ae-colour') || node;
+        commandNodes[key] = holder;
+      });
+    });
+    var primaryRow = el('div', { class: 'ae-row ae-primary-row' });
+    var morePanel = el('div', { class: 'ae-more-tools', hidden: 'hidden', id: 'ae-more-tools-' + (++EDITOR_ID) });
+    var moreRow1 = el('div', { class: 'ae-row ae-secondary-row' });
+    var moreRow2 = el('div', { class: 'ae-row ae-secondary-row' });
+    function moveCommand(key, target) { if (commandNodes[key]) target.appendChild(commandNodes[key]); }
+    ['block', 'bold', 'italic', 'underline'].forEach(function (key) { moveCommand(key, primaryRow); });
+    sep(primaryRow);
+    ['insertUnorderedList', 'insertOrderedList'].forEach(function (key) { moveCommand(key, primaryRow); });
+    sep(primaryRow);
+    ['link', 'image', 'code', 'rule'].forEach(function (key) { moveCommand(key, primaryRow); });
+    var moreToggle = el('button', {
+      type: 'button', class: 'ed-btn ae-more-toggle', 'data-cmd': 'more-tools',
+      'aria-expanded': 'false', 'aria-controls': morePanel.id,
+      title: 'Show advanced formatting tools', 'aria-label': 'Show advanced formatting tools',
+      onclick: function () {
+        var opening = morePanel.hasAttribute('hidden');
+        if (opening) morePanel.removeAttribute('hidden'); else morePanel.setAttribute('hidden', 'hidden');
+        moreToggle.setAttribute('aria-expanded', String(opening));
+        moreToggle.setAttribute('aria-label', opening ? 'Hide advanced formatting tools' : 'Show advanced formatting tools');
+        moreToggle.setAttribute('title', opening ? 'Hide advanced formatting tools' : 'Show advanced formatting tools');
+      }
+    }, 'More');
+    primaryRow.appendChild(moreToggle);
+    ['fontName', 'fontSize', 'strikeThrough', 'subscript', 'superscript', 'foreColor', 'hiliteColor', 'clear', 'undo', 'redo'].forEach(function (key) { moveCommand(key, moreRow1); });
+    ['justifyLeft', 'justifyCenter', 'justifyRight', 'justifyFull', 'insertUnorderedList', 'insertOrderedList', 'outdent', 'indent', 'lineHeight', 'quote', 'video', 'callout', 'table', 'source', 'pdf'].forEach(function (key) {
+      // List controls are already in the primary ribbon; move only if still in
+      // their original rows so they remain represented exactly once.
+      if (commandNodes[key] && (commandNodes[key].parentNode === row1 || commandNodes[key].parentNode === row2)) moreRow2.appendChild(commandNodes[key]);
+    });
+    moreRow2.appendChild(words);
+    row1.remove(); row2.remove();
+    morePanel.appendChild(moreRow1); morePanel.appendChild(moreRow2);
+    bar.insertBefore(primaryRow, tblRow);
+    bar.insertBefore(morePanel, tblRow);
     tblRow.appendChild(el('span', { class: 'm' }, 'Table'));
     [['table-row+', 'Add a row below', '+ Row'], ['table-row-', 'Delete this row', '− Row'], ['table-col+', 'Add a column to the right', '+ Column'], ['table-col-', 'Delete this column', '− Column'], ['table-shade', 'Shade this cell', 'Shade cell'], ['table-striped', 'Striped rows', 'Stripes'], ['table-plain', 'Remove borders', 'No borders'], ['table-del', 'Delete the table', 'Delete table']].forEach(function (t) { button(tblRow, t[0], t[1], t[2]); });
     ['keyup', 'mouseup', 'input'].forEach(function (e) { area.addEventListener(e, function () { updateTools(); countWords(); }); });

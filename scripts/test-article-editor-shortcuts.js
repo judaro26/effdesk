@@ -13,10 +13,25 @@ const { document } = dom.window;
 await import('../public/js/article-editor.js');
 
 const editor = window.EffArticleEditor.create(document, {
-  html: '', hideVideo: true, hideImport: true, say() {}
+  html: '', canSource: true, canImport: true, hideVideo: true, say() {}
 });
 document.querySelector('main').appendChild(editor.el);
 const area = editor.area;
+const moreButton = editor.el.querySelector('[data-cmd="more-tools"]');
+const morePanel = editor.el.querySelector('.ae-more-tools');
+check('the primary formatting ribbon keeps common actions visible and advanced tools collapsed by default',
+  !!editor.el.querySelector('.ae-primary-row [data-cmd="bold"]') &&
+  !!moreButton && moreButton.getAttribute('aria-expanded') === 'false' &&
+  morePanel.hasAttribute('hidden'));
+moreButton.click();
+check('the More menu exposes font, source and PDF tools and updates its accessible state',
+  moreButton.getAttribute('aria-expanded') === 'true' && !morePanel.hasAttribute('hidden') &&
+  !!morePanel.querySelector('[data-cmd="fontName"]') &&
+  !!morePanel.querySelector('[data-cmd="source"]') &&
+  !!morePanel.querySelector('[data-cmd="pdf"]'));
+moreButton.click();
+check('the More menu can be collapsed again',
+  moreButton.getAttribute('aria-expanded') === 'false' && morePanel.hasAttribute('hidden'));
 const selection = window.getSelection();
 
 function reset() {

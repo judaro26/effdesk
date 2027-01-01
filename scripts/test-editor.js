@@ -66,6 +66,16 @@ await page.evaluate(() => {
 });
 const articleArea = page.locator('[data-article-editor]'), clearArticle = async () => { await page.evaluate(() => { document.querySelector('[data-article-editor]').innerHTML = '<p><br></p>'; }); await articleArea.click(); };
 check('the shared article editor exposes the rich toolbar and HTML source mode', await page.locator('.ae-bar .ed-btn').count() >= 20 && await page.locator('[data-cmd=source]').count() === 1);
+check('the common formatting ribbon is visible while advanced formatting starts collapsed',
+  await page.locator('.ae-primary-row [data-cmd=bold]').count() === 1 &&
+  await page.locator('[data-cmd=more-tools]').getAttribute('aria-expanded') === 'false' &&
+  await page.locator('.ae-more-tools').isHidden());
+await page.locator('[data-cmd=more-tools]').click();
+check('More expands advanced formatting controls without removing them',
+  await page.locator('[data-cmd=more-tools]').getAttribute('aria-expanded') === 'true' &&
+  await page.locator('[data-cmd=source]').isVisible() &&
+  await page.locator('[data-cmd=fontName]').isVisible());
+await page.locator('[data-cmd=more-tools]').click();
 await clearArticle(); await page.keyboard.type('---');
 check('the shared ticket composer converts --- immediately without Enter', await page.locator('[data-article-editor] hr').count() === 1);
 await clearArticle(); await page.keyboard.type(String.fromCharCode(96).repeat(3));

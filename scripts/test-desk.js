@@ -151,7 +151,7 @@ check('the reply editor enables browser spell-checking for agent replies and not
 const initialReplyEditorHeight = parseInt($('.ed-area').style.height, 10);
 check('the reply editor starts with a larger viewport-adaptive height and exposes a zero minimum',
   $('.editor-resize-handle').getAttribute('aria-valuemin') === '0' && initialReplyEditorHeight >= 180 && initialReplyEditorHeight <= 260);
-check('the resize handle sits at the top of the composer above the reply mode tabs', $('.editor-resize-handle').parentNode === $('.compose') && $('.editor-resize-handle').nextElementSibling === $('.modes'));
+check('the resize handle sits above the combined reply-mode and AI composer heading', $('.editor-resize-handle').parentNode === $('.compose') && $('.editor-resize-handle').nextElementSibling === $('.compose-head') && !!$('.compose-head .modes'));
 {
   const handle = $('.editor-resize-handle'), down = new w.Event('pointerdown', { bubbles: true, cancelable: true });
   Object.defineProperties(down, { button: { value: 0 }, clientY: { value: 100 }, pointerId: { value: 1 } });

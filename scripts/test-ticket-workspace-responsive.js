@@ -37,6 +37,35 @@ check('the reply composer starts with a viewport-adaptive writing area',
   desk.includes("root.matchMedia('(max-width: 760px)').matches ? 180") &&
   desk.includes('Math.min(260, Math.round((root.innerHeight || 900) * 0.24))'));
 
+check('reply modes and AI drafting actions share one compact composer heading',
+  desk.includes("class: 'compose-head'") &&
+  desk.includes("class: 'modes', role: 'tablist'") &&
+  desk.includes('            aiBar),'));
+
+check('conversation summarize and print options are nested in the header toolbar',
+  desk.includes('hdrTools.appendChild(tools)') &&
+  !desk.includes('        tools,\n        permanentNotice'));
+
+const centerStart = desk.indexOf("var center = el('section', { class: 'col conv' }");
+const centerEnd = desk.indexOf('// right column: requester', centerStart);
+const centerMarkup = centerStart >= 0 && centerEnd > centerStart ? desk.slice(centerStart, centerEnd) : '';
+check('the conversation header consolidation renders a permanently-closed notice only once',
+  (centerMarkup.match(/permanentNotice/g) || []).length === 1);
+
+check('the formatting ribbon exposes common tools and keeps specialist controls in a collapsed More panel',
+  readFileSync(new URL('../public/js/article-editor.js', import.meta.url), 'utf8').includes("class: 'ae-row ae-primary-row'") &&
+  readFileSync(new URL('../public/js/article-editor.js', import.meta.url), 'utf8').includes("class: 'ae-more-tools', hidden: 'hidden'") &&
+  readFileSync(new URL('../public/js/article-editor.js', import.meta.url), 'utf8').includes("'aria-expanded': 'false'"));
+
+check('the ticket composer keeps primary controls on one compact row and advanced options expandable',
+  refresh.includes('.deskapp .ticket .compose .ae-primary-row') &&
+  refresh.includes('.deskapp .ticket .compose .ae-more-tools[hidden]{display:none!important}') &&
+  refresh.includes('.deskapp .ticket .compose-head .aibar'));
+
+check('conversation summary and export-note controls share the header instead of occupying a separate history row',
+  refresh.includes('.deskapp .ticket .conv>.ch .chtools>.ctools') &&
+  refresh.includes('grid-column:1/-1;grid-row:2'));
+
 check('the article editor toolbar wraps without creating a horizontal overflow strip',
   refresh.includes('.deskapp .ticket .compose .ae-bar{') &&
   refresh.includes('display:grid;grid-template-columns:minmax(0,1fr);gap:3px;') &&
@@ -80,7 +109,7 @@ check('reply tabs, AI controls, action buttons and editor rows can wrap',
 
 check('ticket layout cache keys were bumped so clients receive the corrected CSS',
   html.includes('desk-polish.css?v=ticket-workspace-density-20261231') &&
-  html.includes('desk-refresh.css?v=agent-workspace-focus-safari-20270101') &&
+  html.includes('desk-refresh.css?v=agent-workspace-compact-ui-20270101') &&
   !html.includes('desk-refresh.css?v=reports-analytics-refresh-20261203'));
 
 done();
