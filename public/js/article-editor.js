@@ -354,7 +354,7 @@
       }
       return null;
     }
-    function placeCaret(node, toEnd) { var s = win.getSelection && win.getSelection(), r = doc.createRange(); if (!s) return; r.selectNodeContents(node); r.collapse(toEnd !== false); s.removeAllRanges(); s.addRange(r); }
+    function placeCaret(node, toEnd) { var s = win.getSelection && win.getSelection(), r = doc.createRange(); if (!s) return; r.selectNodeContents(node); r.collapse(toEnd === false); s.removeAllRanges(); s.addRange(r); }
     var shortcutComposing = false;
     function caretAtBlockEnd(block, selection) {
       var focusNode = selection && (selection.focusNode || selection.anchorNode);
