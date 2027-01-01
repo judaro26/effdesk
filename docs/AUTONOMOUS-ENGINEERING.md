@@ -8,7 +8,7 @@ This program is separate from customer-facing EffDesk Intelligence.
 
 ## Current release: Sentinel 1.0
 
-Sentinel 1.0 is deterministic monitoring only. It does not invoke an AI model.
+Sentinel is deterministic monitoring only. It does not invoke an AI model.
 
 ### Schedule
 
@@ -17,22 +17,22 @@ Sentinel 1.0 is deterministic monitoring only. It does not invoke an AI model.
 - Runs are limited to the repository's `main` branch.
 - The workflow has a five-minute timeout and does not install application dependencies.
 
-### Signal source in version 1
+### Signal sources
 
-Sentinel reads only the GitHub Actions workflow-runs API for `main`. It considers completed runs with these conclusions:
+Sentinel reads GitHub Actions workflow-run metadata for `main` and GitHub commit-status metadata for the current `main` commit. It considers completed workflow runs with these conclusions:
 
 - `failure`
 - `timed_out`
 - `startup_failure`
 - `action_required`
 
-Cancelled, skipped, successful, in-progress, stale-window, non-main-branch, and Sentinel's own runs are ignored.
+Cancelled, skipped, successful, in-progress, stale-window, non-main-branch, and Sentinel's own runs are ignored. For deployment health, it considers only failed/error commit statuses whose context begins with `netlify/`, whose target is a canonical Netlify deployment-details URL, and whose timestamp is inside the lookback window. Query strings and fragments are removed from deployment links.
 
-For each finding it records only workflow ID/name, run ID/URL, event, conclusion, completion time, branch, and commit SHA. It does not download workflow logs, inspect repository diffs, or read application code.
+Workflow findings contain only workflow ID/name, run ID/URL, event, conclusion, completion time, branch, and commit SHA. Deployment findings contain only the Netlify status context, state, timestamp, current main commit SHA, and a validated deployment-details URL. It does not download workflow logs or deploy logs, inspect repository diffs, read build artifacts, or access Netlify environment variables.
 
 ### Deduplication and reporting
 
-A failure fingerprint is SHA-256 of the Sentinel version, workflow ID, commit SHA, and failure conclusion. An existing open issue containing that fingerprint suppresses another issue for the same failure.
+A workflow failure fingerprint is SHA-256 of the Sentinel version, workflow ID, commit SHA, and failure conclusion. A deployment fingerprint is SHA-256 of the Netlify status context, commit SHA, and failure state. An existing open issue containing the corresponding fingerprint suppresses another issue for the same signal.
 
 A run creates at most three new GitHub issues. Additional findings are reported as deferred in the runner output and remain eligible for a later scheduled scan while within the lookback window.
 
@@ -44,6 +44,7 @@ The workflow has exactly these GitHub token permissions:
 
 - `actions: read`
 - `contents: read` (checkout only)
+- `statuses: read` (GitHub commit-status metadata only)
 - `issues: write` (deduplicated incident reports)
 
 The workflow has no pull-request write, commit, contents-write, deployment, environment, package, or secret-read permissions. It cannot modify code, close issues, merge PRs, create deployments, or run migrations.
@@ -62,7 +63,7 @@ The repository is public. Sentinel issues and their linked workflow metadata are
 
 ## Current scope and limitations
 
-Sentinel 1.0 monitors GitHub Actions failures only. It does **not** currently query Netlify deploy logs, production application logs, Axiom, Grafana Cloud, Neon, customer tenants, or the production database.
+This release monitors GitHub Actions failures and Netlify deployment statuses exposed through GitHub commit statuses. It does **not** query Netlify deploy logs or APIs, production application logs, Axiom, Grafana Cloud, Neon, customer tenants, or the production database.
 
 EffDesk already has structured, redacted application logging in `src/log.js` and aggregate Grafana OTLP export in `src/grafana-otlp.js`. Those are future signal sources, not part of this first monitor. A future adapter must use a dedicated read-only credential, strictly bounded aggregate queries, redaction, and explicit permission review. Do not add the production database URL or backup credentials to Sentinel.
 
@@ -73,7 +74,7 @@ The current monitor creates a report issue, not a code fix. Every diagnosis, cha
 | Stage | Capability | Required gate |
 |---|---|---|
 | 1 | GitHub Actions Sentinel | Included in this release; deterministic only |
-| 2 | Netlify deployment and sanitized application-health signals | Dedicated read-only credentials and a reviewed privacy contract |
+| 2 | Sanitized application-health signals | Dedicated read-only credentials and a reviewed privacy contract |
 | 3 | AI incident investigation | Approved provider, strict data minimization, budget cap, no raw customer data |
 | 4 | Feature/bug implementation | Explicit task approval, isolated branch/workspace, bounded file scope |
 | 5 | Independent quality validation | Existing security suite, regression tests, preview checks, evidence report |
