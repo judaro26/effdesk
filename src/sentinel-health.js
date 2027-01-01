@@ -67,6 +67,6 @@ export function createApplicationHealthIssue(item) {
       '- Sentinel has no production credentials or deployment write access.',
       '',
       'Review the public endpoint and deployment health. Confirm the issue is resolved before closing this report.'
-    ].join('\\n')
+    ].join('\n')
   };
 }
