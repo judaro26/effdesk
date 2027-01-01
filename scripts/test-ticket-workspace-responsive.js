@@ -53,7 +53,7 @@ check('the conversation header consolidation renders a permanently-closed notice
   (centerMarkup.match(/permanentNotice/g) || []).length === 1);
 
 check('the formatting ribbon exposes common tools and keeps specialist controls in a collapsed More panel',
-  readFileSync(new URL('../public/js/article-editor.js', import.meta.url), 'utf8').includes("class: 'ae-primary-row'") &&
+  readFileSync(new URL('../public/js/article-editor.js', import.meta.url), 'utf8').includes("class: 'ae-row ae-primary-row'") &&
   readFileSync(new URL('../public/js/article-editor.js', import.meta.url), 'utf8').includes("class: 'ae-more-tools', hidden: 'hidden'") &&
   readFileSync(new URL('../public/js/article-editor.js', import.meta.url), 'utf8').includes("'aria-expanded': 'false'"));
 
