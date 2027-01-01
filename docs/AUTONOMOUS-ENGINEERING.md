@@ -19,7 +19,7 @@ Sentinel is deterministic monitoring only. It does not invoke an AI model.
 
 ### Signal sources
 
-Sentinel reads GitHub Actions workflow-run metadata for `main`, GitHub commit-status metadata for the current `main` commit, and commit-status metadata for up to 25 most recently updated open pull requests. It considers completed workflow runs with these conclusions:
+Sentinel reads GitHub Actions workflow-run metadata for `main`, GitHub commit-status metadata for the current `main` commit, commit-status metadata for up to 25 most recently updated open pull requests, and the public application liveness endpoint. It considers completed workflow runs with these conclusions:
 
 - `failure`
 - `timed_out`
@@ -28,7 +28,7 @@ Sentinel reads GitHub Actions workflow-run metadata for `main`, GitHub commit-st
 
 Cancelled, skipped, successful, in-progress, stale-window, non-main-branch, and Sentinel's own runs are ignored. For deployment health, it considers only failed/error commit statuses whose context begins with `netlify/`, whose target is a canonical Netlify deployment-details URL, and whose timestamp is inside the lookback window. It checks the main commit and the head commits of up to 25 open pull requests. Query strings and fragments are removed from deployment links.
 
-Workflow findings contain only workflow ID/name, run ID/URL, event, conclusion, completion time, branch, and commit SHA. Deployment findings contain only the Netlify status context, state, timestamp, commit SHA, optional open pull-request number, and a validated deployment-details URL. It does not download workflow logs or deploy logs, inspect repository diffs, read build artifacts, or access Netlify environment variables.
+Workflow findings contain only workflow ID/name, run ID/URL, event, conclusion, completion time, branch, and commit SHA. Deployment findings contain only the Netlify status context, state, timestamp, commit SHA, optional open pull-request number, and a validated deployment-details URL. It does not download workflow logs or deploy logs, inspect repository diffs, read build artifacts, or access Netlify environment variables. The fixed public liveness probe requires HTTP 200 and the exact EffDesk service-health response, reports network errors and unexpected responses, and flags latency above five seconds. It uses a ten-second timeout, rejects redirects, and performs no database query.
 
 ### Deduplication and reporting
 
@@ -64,7 +64,7 @@ The repository is public. Sentinel issues and their linked workflow metadata are
 
 ## Current scope and limitations
 
-This release monitors GitHub Actions failures and Netlify deployment statuses exposed through GitHub commit statuses on `main` and up to 25 recently updated open pull requests. It does **not** query Netlify deploy logs or APIs, production application logs, Axiom, Grafana Cloud, Neon, customer tenants, or the production database.
+This release monitors GitHub Actions failures and Netlify deployment statuses exposed through GitHub commit statuses on `main` and up to 25 recently updated open pull requests. It does **not** query Netlify deploy logs or APIs, production application logs, Axiom, Grafana Cloud, Neon, customer tenants, or the production database. The liveness function is independent of context() and returns no deployment, tenant, or database details.
 
 EffDesk already has structured, redacted application logging in `src/log.js` and aggregate Grafana OTLP export in `src/grafana-otlp.js`. Those are future signal sources, not part of this first monitor. A future adapter must use a dedicated read-only credential, strictly bounded aggregate queries, redaction, and explicit permission review. Do not add the production database URL or backup credentials to Sentinel.
 
@@ -75,7 +75,7 @@ The current monitor creates a report issue, not a code fix. Every diagnosis, cha
 | Stage | Capability | Required gate |
 |---|---|---|
 | 1 | GitHub Actions Sentinel | Included in this release; deterministic only |
-| 2 | Sanitized application-health signals | Dedicated read-only credentials and a reviewed privacy contract |
+| 2 | Sanitized application-health signals | Public process-liveness probe included; aggregate telemetry still requires dedicated read-only credentials and a reviewed privacy contract |
 | 3 | AI incident investigation | Approved provider, strict data minimization, budget cap, no raw customer data |
 | 4 | Feature/bug implementation | Explicit task approval, isolated branch/workspace, bounded file scope |
 | 5 | Independent quality validation | Existing security suite, regression tests, preview checks, evidence report |

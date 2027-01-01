@@ -8,6 +8,7 @@ import {
   createSentinelIssue
 } from '../src/sentinel.js';
 import { runSentinel } from './run-sentinel.js';
+import { probeApplicationHealth, createApplicationHealthIssue, SENTINEL_LIVENESS_URL } from '../src/sentinel-health.js';
 import { normalizeNetlifyStatus, buildNetlifyDeploymentFindings, buildNetlifyPullRequestFindings, createNetlifyDeploymentIssue } from '../src/sentinel-deployments.js';
 
 const now = Date.parse('2027-01-01T12:00:00.000Z');
@@ -64,6 +65,19 @@ assert.equal(getSentinelConfig({ SENTINEL_ENABLED: 'false' }).enabled, false);
 assert.equal(getSentinelConfig({ SENTINEL_DRY_RUN: 'true' }).dryRun, true);
 assert.equal(getSentinelConfig({ SENTINEL_LOOKBACK_HOURS: '999' }).lookbackHours, 12);
 assert.equal(getSentinelConfig({ SENTINEL_MAX_NEW_ISSUES: '0' }).maxNewIssues, 3);
+
+const healthSuccess = await probeApplicationHealth({ fetchImpl: async url => { assert.equal(url, SENTINEL_LIVENESS_URL); return { status: 200, json: async () => ({ ok: true, service: 'effdesk' }) }; }, now: (() => { let t = 100; return () => t += 25; })() });
+assert.equal(healthSuccess.ok, true);
+assert.equal(healthSuccess.latencyMs, 25);
+const healthFailure = await probeApplicationHealth({ fetchImpl: async () => ({ status: 503 }), now: (() => { let t = 100; return () => t += 40; })() });
+assert.equal(healthFailure.ok, false);
+assert.equal(healthFailure.finding.reason, 'http_503');
+assert.match(healthFailure.finding.fingerprint, /^[a-f0-9]{64}$/);
+const healthIssue = createApplicationHealthIssue(healthFailure.finding);
+assert.ok(healthIssue.body.includes('does not query the database'));
+assert.ok(healthIssue.body.includes('\n## Automated application-health signal'));
+assert.ok(healthIssue.body.includes('<!-- effdesk-sentinel-health:' + healthFailure.finding.fingerprint + ' -->'));
+await assert.rejects(() => probeApplicationHealth({ url: 'https://example.com/' }), /fixed/);
 
 const netlifyStatus = {
   context: 'netlify/effdesk/deploy-preview',
@@ -163,6 +177,7 @@ assert.equal(capped.deferredCount, 2);
 const apiCalls = [];
 const fakeFetch = async (url, options = {}) => {
   apiCalls.push({ url, method: options.method || 'GET', headers: options.headers });
+  if (url === SENTINEL_LIVENESS_URL) return { status: 200, json: async () => ({ ok: true, service: 'effdesk' }) };
   if (url.includes('/actions/runs?')) return response({ total_count: 1, workflow_runs: [baseRun()] });
   if (url.includes('/commits/main/status')) return response({ sha: 'a'.repeat(40), statuses: [netlifyStatus] });
   if (url.includes('/commits/' + 'b'.repeat(40) + '/status')) return response({ sha: 'b'.repeat(40), statuses: [netlifyStatus] });
@@ -185,12 +200,17 @@ assert.equal(runResult.mode, 'report_only');
 assert.equal(runResult.failureCount, 1);
 assert.equal(runResult.created.length, 3);
 assert.equal(runResult.created[0].number, 222);
-assert.equal(apiCalls.length, 8);
+assert.equal(apiCalls.length, 9);
 assert.equal(runResult.deploymentFailureCount, 1);
 assert.ok(runResult.created.some(item => item.kind === 'netlify'));
 assert.ok(runResult.created.some(item => item.kind === 'netlify_pr_preview'));
 assert.equal(runResult.pullRequestsScanned, 1);
-assert.ok(apiCalls.every(call => call.headers.authorization === 'Bearer test-only-token'));
+assert.equal(runResult.applicationHealth.ok, true);
+assert.equal(runResult.applicationHealth.failureCount, 0);
+const githubApiCalls = apiCalls.filter(call => call.url !== SENTINEL_LIVENESS_URL);
+assert.equal(githubApiCalls.length, 8);
+assert.ok(githubApiCalls.every(call => call.headers.authorization === 'Bearer test-only-token'));
+assert.ok(apiCalls.some(call => call.url === SENTINEL_LIVENESS_URL && !call.headers?.authorization));
 
 const recentBurst = Array.from({ length: 100 }, (_, index) => baseRun({
   id: 20000 + index,
@@ -203,6 +223,7 @@ const recentBurst = Array.from({ length: 100 }, (_, index) => baseRun({
 const coverageResult = await runSentinel({
   env,
   fetchImpl: async (url, options = {}) => {
+    if (url === SENTINEL_LIVENESS_URL) return { status: 200, json: async () => ({ ok: true, service: 'effdesk' }) };
     if (url.includes('/actions/runs?')) return response({ total_count: 200, workflow_runs: recentBurst });
     if (url.includes('/commits/main/status')) return response({ sha: 'a'.repeat(40), statuses: [] });
     if (url.includes('/pulls?state=open')) return response([]);
@@ -218,6 +239,7 @@ const oldBurst = recentBurst.map(run => ({ ...run, created_at: '2027-01-01T00:30
 const incompleteCoverage = await runSentinel({
   env: { ...env, SENTINEL_DRY_RUN: 'true' },
   fetchImpl: async (url) => {
+    if (url === SENTINEL_LIVENESS_URL) return { status: 200, json: async () => ({ ok: true, service: 'effdesk' }) };
     if (url.includes('/actions/runs?')) return response({ total_count: 200, workflow_runs: oldBurst });
     if (url.includes('/commits/main/status')) return response({ sha: 'a'.repeat(40), statuses: [] });
     if (url.includes('/pulls?state=open')) return response([]);
@@ -242,6 +264,7 @@ const dryResult = await runSentinel({
   env: { ...env, SENTINEL_DRY_RUN: 'true' },
   fetchImpl: async (url, options) => {
     dryCalls.push(options.method || 'GET');
+    if (url === SENTINEL_LIVENESS_URL) return { status: 200, json: async () => ({ ok: true, service: 'effdesk' }) };
     if (url.includes('/actions/runs?')) return response({ total_count: 1, workflow_runs: [baseRun()] });
     if (url.includes('/commits/main/status')) return response({ sha: 'a'.repeat(40), statuses: [] });
     if (url.includes('/pulls?state=open')) return response([]);
@@ -252,7 +275,7 @@ const dryResult = await runSentinel({
 });
 assert.equal(dryResult.mode, 'dry_run');
 assert.equal(dryResult.created.length, 1);
-assert.deepEqual(dryCalls, ['GET', 'GET', 'GET', 'GET']);
+assert.deepEqual(dryCalls, ['GET', 'GET', 'GET', 'GET', 'GET']);
 
 let nonMainFetches = 0;
 const nonMain = await runSentinel({
