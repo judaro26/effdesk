@@ -645,3 +645,129 @@
 .ai-notice{padding:12px 14px;border-left:3px solid var(--accent,#1f73b7);background:var(--subtle,#f5f7f9);border-radius:4px}
 .ai-workspace-boundary ul{padding-left:20px;line-height:1.8;margin-bottom:0}
 @media(max-width:640px){.ai-workspace{padding:16px}.ai-workspace-head{display:block}.ai-workspace-head>.ai-state-pill{margin-top:12px}.ai-workspace-form{align-items:stretch;flex-direction:column}.ai-workspace-form>*{width:100%}.ai-metrics{grid-template-columns:1fr}}
+
+
+/* Ticket workspace follow-up: remove artificial gutters and make controls reflow
+   before the conversation header or reply composer become cramped. This is the
+   final ticket-layout layer so the earlier visual refresh cannot restore the
+   wider columns or absolute header toolbar. */
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .ticket,
+.deskapp .ticket{
+  grid-template-columns:minmax(220px,252px) minmax(0,1fr) minmax(220px,260px);
+}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .ticket .col,
+.deskapp .ticket .col{scrollbar-gutter:auto}
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .ticket>.props,
+:is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .ticket>.info,
+.deskapp .ticket>.props,.deskapp .ticket>.info{
+  min-width:0;padding-inline:14px
+}
+.deskapp .ticket>.conv,.deskapp .ticket .conv>.ch,
+.deskapp .ticket .conv .chtools,.deskapp .ticket .compose,
+.deskapp .ticket .compose>*{min-width:0;max-width:100%}
+.deskapp .ticket .ctools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
+.deskapp .ticket .ctools>*{min-width:0;max-width:100%}
+.deskapp .ticket .compose .modes,
+.deskapp .ticket .compose .aibar,
+.deskapp .ticket .compose .cbar{
+  display:flex;align-items:center;flex-wrap:wrap;gap:7px;min-width:0;max-width:100%
+}
+.deskapp .ticket .compose .modes select,
+.deskapp .ticket .compose .aibar select{
+  min-width:0;max-width:100%;flex:0 1 190px
+}
+.deskapp .ticket .compose .aibar .m{flex:1 1 190px;min-width:0;white-space:normal}
+.deskapp .ticket .compose .cbar .hint{margin-left:auto;white-space:normal}
+.deskapp .ticket .compose .cbar .split{display:flex;flex-wrap:wrap;min-width:0;max-width:100%}
+.deskapp .ticket .compose .cbar .split>*{min-width:0;max-width:100%}
+.deskapp .ticket .compose .ae,
+.deskapp .ticket .compose .ae-row,
+.deskapp .ticket .compose .ae-bar{min-width:0;max-width:100%}
+.deskapp .ticket .compose .ae-row{display:flex;flex-wrap:wrap;gap:6px}
+.deskapp .ticket .compose .ae-row>*{min-width:0;max-width:100%}
+
+@media(max-width:1500px){
+  .deskapp .ticket .conv>.ch{
+    display:flex;flex-direction:column;align-items:stretch;gap:4px
+  }
+  .deskapp .ticket .conv>.ch>h2{order:1}
+  .deskapp .ticket .conv>.ch>.collide{order:2}
+  .deskapp .ticket .conv>.ch>.m{order:3}
+  .deskapp .ticket .conv>.ch>.slas{order:4}
+  .deskapp .ticket .conv>.ch>.chtools{
+    position:static!important;order:5;display:flex;align-items:center;
+    flex-wrap:wrap;gap:7px;width:100%;margin:10px 0 0
+  }
+  .deskapp .ticket .conv .chtools .conversation-filter{
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(112px,132px) minmax(112px,132px) 36px;
+    flex:1 1 100%;width:100%;min-width:0;gap:6px
+  }
+  .deskapp .ticket .conv .chtools .conversation-search{
+    width:auto;min-width:0;max-width:100%
+  }
+  .deskapp .ticket .conv .chtools .conversation-date{
+    width:100%;min-width:0;max-width:100%
+  }
+  .deskapp .ticket .conv .chtools .conversation-filter-clear{
+    width:36px;height:36px;min-width:36px
+  }
+  .deskapp .ticket .conv .chtools>.ib{
+    width:36px;height:36px;min-width:36px;flex:0 0 36px
+  }
+  .deskapp .ticket .conv .chtools>select{
+    flex:0 1 190px;min-width:150px;max-width:100%
+  }
+}
+
+@media(max-width:1180px){
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .ticket,
+  .deskapp .ticket{grid-template-columns:minmax(200px,230px) minmax(0,1fr)}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .ticket>.info,
+  .deskapp .ticket>.info{
+    grid-column:1/-1;display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));
+    align-content:start;gap:10px;max-height:none;overflow:visible!important;
+    border-left:0;border-top:1px solid var(--d-line)
+  }
+  .deskapp .ticket>.info>h3{grid-column:1/-1}
+}
+
+@media(max-width:900px){
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .ticket,
+  .deskapp .ticket{grid-template-columns:minmax(190px,210px) minmax(0,1fr)}
+  .deskapp .ticket .props,.deskapp .ticket .info{padding:13px 11px}
+}
+
+@media(max-width:760px){
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .ticket,
+  .deskapp .ticket{
+    display:flex;flex-direction:column;width:100%;height:auto;min-height:0;overflow:visible
+  }
+  .deskapp .ticket>.conv{order:0;display:flex;flex-direction:column;width:100%;min-width:0;min-height:0;overflow:visible!important}
+  .deskapp .ticket>.props{
+    order:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));
+    align-content:start;gap:9px;width:100%;max-width:100%;padding:13px 11px;
+    overflow:visible!important;border:0;border-bottom:1px solid var(--d-line)
+  }
+  .deskapp .ticket>.info{
+    order:2;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));
+    align-content:start;gap:10px;width:100%;max-width:100%;padding:13px 11px;
+    overflow:visible!important;border:0;border-top:1px solid var(--d-line)
+  }
+  .deskapp .ticket .col{max-height:none;overflow:visible!important;scrollbar-gutter:auto}
+  .deskapp .ticket .conv .ch{position:relative;top:auto;padding:13px 12px}
+  .deskapp .ticket .conv .thread{width:100%;min-width:0;max-height:none;overflow:visible!important;padding:13px 10px;gap:12px}
+  .deskapp .ticket .conv .compose{position:relative;bottom:auto;width:100%;padding:10px}
+  .deskapp .ticket .conv .chtools .conversation-filter{
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px
+  }
+  .deskapp .ticket .conv .chtools .conversation-search{grid-column:1/-1}
+  .deskapp .ticket .conv .chtools .conversation-date{width:100%;min-width:0}
+  .deskapp .ticket .compose .modes{overflow:visible;white-space:normal}
+  .deskapp .ticket .compose .modes select,
+  .deskapp .ticket .compose .aibar select{flex:1 1 145px;width:auto;min-width:0}
+  .deskapp .ticket .compose .aibar .m{flex:1 1 100%}
+  .deskapp .ticket .compose .cbar .hint{flex:1 1 100%;margin-left:0}
+  .deskapp .ticket .compose .cbar .split{flex:1 1 100%}
+  .deskapp .ticket .compose .cbar .split>*{flex:1 1 auto}
+}
