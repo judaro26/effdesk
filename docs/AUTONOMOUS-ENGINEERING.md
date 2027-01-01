@@ -45,6 +45,7 @@ The workflow has exactly these GitHub token permissions:
 - `actions: read`
 - `contents: read` (checkout only)
 - `statuses: read` (GitHub commit-status metadata only)
+- `pull-requests: read` (open PR numbers and head commit SHAs only)
 - `issues: write` (deduplicated incident reports)
 
 The workflow has no pull-request write, commit, contents-write, deployment, environment, package, or secret-read permissions. It cannot modify code, close issues, merge PRs, create deployments, or run migrations.
