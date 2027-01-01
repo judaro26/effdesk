@@ -75,6 +75,7 @@ assert.equal(healthFailure.finding.reason, 'http_503');
 assert.match(healthFailure.finding.fingerprint, /^[a-f0-9]{64}$/);
 const healthIssue = createApplicationHealthIssue(healthFailure.finding);
 assert.ok(healthIssue.body.includes('does not query the database'));
+assert.ok(healthIssue.body.includes('\n## Automated application-health signal'));
 assert.ok(healthIssue.body.includes('<!-- effdesk-sentinel-health:' + healthFailure.finding.fingerprint + ' -->'));
 await assert.rejects(() => probeApplicationHealth({ url: 'https://example.com/' }), /fixed/);
 
@@ -206,7 +207,10 @@ assert.ok(runResult.created.some(item => item.kind === 'netlify_pr_preview'));
 assert.equal(runResult.pullRequestsScanned, 1);
 assert.equal(runResult.applicationHealth.ok, true);
 assert.equal(runResult.applicationHealth.failureCount, 0);
-assert.ok(apiCalls.every(call => call.headers.authorization === 'Bearer test-only-token'));
+const githubApiCalls = apiCalls.filter(call => call.url !== SENTINEL_LIVENESS_URL);
+assert.equal(githubApiCalls.length, 8);
+assert.ok(githubApiCalls.every(call => call.headers.authorization === 'Bearer test-only-token'));
+assert.ok(apiCalls.some(call => call.url === SENTINEL_LIVENESS_URL && !call.headers?.authorization));
 
 const recentBurst = Array.from({ length: 100 }, (_, index) => baseRun({
   id: 20000 + index,
