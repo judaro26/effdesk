@@ -11,7 +11,7 @@ on:
         type: boolean
         default: true
 
-# Sentinel can inspect Actions runs and create deduplicated issues only.
+# Sentinel can inspect Actions runs and commit-status metadata, then create deduplicated issues only.
 # It cannot write repository contents, pull requests, deployments, or secrets.
 permissions:
   actions: read
