@@ -189,7 +189,7 @@ await assert.rejects(
   () => runSentinelWatchdog({ env, fetchImpl: async () => response({ incomplete: true }), now }),
   /incomplete Sentinel workflow-run response/
 );
-await assert.rejects(
+assert.throws(
   () => inspectSentinelSchedule([run({ status: 'unexpected' })], { now }),
   /incomplete Sentinel workflow-run metadata/
 );
