@@ -68,6 +68,9 @@ jobs:
       - name: Test EffDesk Sentinel monitoring and safe issue reporting
         run: node scripts/test-sentinel.js
 
+      - name: Test Sentinel schedule watchdog and self-monitoring
+        run: node scripts/test-sentinel-watchdog.js
+
       - name: Test concurrent migration safety
         run: node scripts/test-migration-lock.js
 
