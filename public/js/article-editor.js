@@ -328,7 +328,7 @@
         if (!child) return null;
         try {
           var rootRange = doc.createRange();
-          rootRange.selectNodeContents(child); rootRange.collapse(offset > 0);
+          rootRange.selectNodeContents(child); rootRange.collapse(offset === 0);
           s.removeAllRanges(); s.addRange(rootRange); n = child;
         } catch (e) { return null; }
       }
