@@ -111,7 +111,7 @@ check('typing *** immediately inserts a horizontal rule',
   area.querySelectorAll('hr').length === 1);
 
 reset();
-let persistedHtml = '';
+  /<hr\s*\/?\s*>/i.test(persistedHtml) && !/---/.test(persistedHtml));
 area.addEventListener('input', function () { persistedHtml = editor.getHtml(); });
 typeWithKeyupFallback('---');
 check('keyup fallback transforms --- even when no input event is delivered',
