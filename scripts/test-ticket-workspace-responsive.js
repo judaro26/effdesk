@@ -32,6 +32,11 @@ check('phone layout stacks the conversation and side panels without internal gut
   refresh.includes('display:flex;flex-direction:column;width:100%;height:auto;min-height:0;overflow:visible') &&
   refresh.includes('scrollbar-gutter:auto'));
 
+check('phone layout explicitly puts the conversation before properties and requester context',
+  refresh.includes('.deskapp .ticket>.conv{order:0;min-height:0}') &&
+  refresh.includes('.deskapp .ticket>.props{order:1;display:grid;') &&
+  refresh.includes('.deskapp .ticket>.info{order:2;display:grid;'));
+
 check('conversation header toolbar leaves absolute positioning before controls get cramped',
   refresh.includes('@media(max-width:1500px)') &&
   refresh.includes('position:static!important;order:5'));
