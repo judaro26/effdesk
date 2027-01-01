@@ -181,6 +181,30 @@
       box.appendChild(el('div', { class: 'phead' }, el('h2', {}, 'Settings'))); box.appendChild(body); panels.settings = { el: box, load: load };
     })();
 
+    // ---------- EffDesk product feedback (separate from customer CSAT)
+    (function () {
+      var box = el('div', { 'data-product-feedback': '1' }), out = el('div', { class: 'stack' });
+      var kind = el('select', { 'aria-label': 'Feedback type' }, opts([['bug', 'Bug report'], ['feature', 'Feature request'], ['idea', 'General idea']], 'bug'));
+      var title = el('input', { 'aria-label': 'Feedback title', maxlength: '160', placeholder: 'A short, specific title' });
+      var body = el('textarea', { 'aria-label': 'Feedback details', maxlength: '10000', rows: '8', placeholder: 'Describe the problem, expected behavior, or idea. Avoid including customer secrets or personal data.' });
+      function submit() {
+        var button = box.querySelector('[data-product-feedback-submit]');
+        if (!title.value.trim() || body.value.trim().length < 10) { say('Add a title and at least 10 characters of detail.', true); return; }
+        button.disabled = true; button.textContent = 'Submitting…';
+        act('product-feedback-submit', { kind: kind.value, title: title.value, body: body.value }).then(function (r) {
+          button.disabled = false; button.textContent = 'Submit feedback';
+          if (!r.ok) return say(r.body.error || 'Feedback could not be submitted.', true);
+          title.value = ''; body.value = '';
+          clear(out); out.appendChild(el('p', { class: 'msg' }, 'Feedback submitted as GitHub issue #' + r.body.issueNumber + '. ', el('a', { href: r.body.issueUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Open issue')));
+          say('Thank you. Your feedback was sent to the EffDesk development repository.');
+        }).catch(function () { button.disabled = false; button.textContent = 'Submit feedback'; say('The server could not be reached. Try again.', true); });
+      }
+      box.appendChild(el('div', { class: 'phead' }, el('h2', {}, 'EffDesk product feedback')));
+      box.appendChild(el('p', { class: 'm' }, 'Send a bug report, feature request, or idea directly to the EffDesk development repository. This is platform feedback, not customer satisfaction feedback about a support ticket.'));
+      box.appendChild(el('div', { class: 'card' }, field('Type', kind), field('Title', title), field('Details', body), el('p', { class: 'm' }, 'Do not include passwords, API keys, customer message contents, or other sensitive information.'), el('button', { type: 'button', class: 'btn', 'data-product-feedback-submit': '1', onclick: submit }, 'Submit feedback')));
+      box.appendChild(out); panels.feedback = { el: box, load: function () { return Promise.resolve(); } };
+    })();
+
     // ---------- People and session security
     (function () {
       var box = el('div', { 'data-users': '1' }), out = el('div', { class: 'stack' }), q = el('input', { 'aria-label': 'Search people', placeholder: 'Name or email', minlength: '2' });
