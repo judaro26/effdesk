@@ -1,4 +1,4 @@
-// public/js/article-editor.js: THE HELP ARTICLE EDITOR. What you see is what customers get: headings, bold, italic, lists, quotes, links, code, tables, call-out boxes, pictures (uploaded, dragged in or pasted), video (YouTube, Vimeo, Loom) and, on paid plans, HTML source and PDF import.
+// public/js/article-editor.js: THE SHARED TICKET REPLY EDITOR. Formatting, tables, pictures, code blocks and safe HTML. Typing ---, ___ or *** inserts a divider immediately; typing three backticks opens a code block immediately. Enter remains a fallback. Browser input metadata is not required.
 //   EffArticleEditor.create(doc, { html, canSource, canImport, upload(file) -> Promise<url>, importPdf(file) -> Promise<{ html, title }>, say(text, bad) }) -> { el, getHtml(), setHtml(html), clean(html) }
 //   Everything that enters the editor (stored text, pasted HTML, the source box, an import) passes through clean(): an inert parse with an allow-list, so nothing runs. The server cleans again before saving and before showing.
 (function (root) {
