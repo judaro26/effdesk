@@ -17,6 +17,7 @@ Its own product: its own repository, its own Netlify site, its own Neon database
 | Tenant isolation | `migrations/002_core.sql`, `src/db.js` | Every tenant table carries `org_id` and Postgres row-level security |
 | Public site | `public/` | Landing and pricing, sign-in pages, account page, invitations, draft legal documents |
 | API | `netlify/functions/*.mjs` | Thin wiring of `src/handlers.js` to addresses |
+| Engineering operations | `docs/AUTONOMOUS-ENGINEERING.md`, `src/sentinel.js` | Scheduled, metadata-only GitHub Actions health monitoring with deduplicated reports; AI and autonomous code changes remain disabled pending separate approval. |
 
 Next phases are in [docs/PLAN.md](docs/PLAN.md). Setting up the accounts (Neon, Netlify, Paddle, Resend) is in [docs/SETUP.md](docs/SETUP.md). What a lawyer must still decide is in [docs/LEGAL-REVIEW.md](docs/LEGAL-REVIEW.md).
 
