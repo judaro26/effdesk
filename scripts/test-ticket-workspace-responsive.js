@@ -1,0 +1,58 @@
+// scripts/test-ticket-workspace-responsive.js: guards the final ticket CSS layer
+// against the oversized side gutters and narrow-screen control collisions.
+import { readFileSync } from 'node:fs';
+import { check, done } from './lib/check.js';
+
+const html = readFileSync(new URL('../public/desk.html', import.meta.url), 'utf8');
+const polish = readFileSync(new URL('../public/css/desk-polish.css', import.meta.url), 'utf8');
+const refresh = readFileSync(new URL('../public/css/desk-refresh.css', import.meta.url), 'utf8');
+
+const polishLink = html.indexOf('desk-polish.css');
+const refreshLink = html.indexOf('desk-refresh.css');
+check('the final desk refresh stylesheet loads after the layout polish stylesheet',
+  polishLink >= 0 && refreshLink > polishLink);
+
+check('ticket side columns use narrower desktop widths and leave the center flexible',
+  refresh.includes('grid-template-columns:minmax(220px,252px) minmax(0,1fr) minmax(220px,260px)'));
+
+check('ticket columns no longer reserve stable empty scrollbar gutters',
+  refresh.includes('.deskapp .ticket .col{scrollbar-gutter:auto}'));
+
+check('tablet layout reflows requester context below the two primary columns',
+  refresh.includes('@media(max-width:1180px)') &&
+  refresh.includes('grid-template-columns:minmax(200px,230px) minmax(0,1fr)') &&
+  refresh.includes('grid-column:1/-1;display:grid'));
+
+check('narrow desktop layout further reduces the properties rail',
+  refresh.includes('@media(max-width:900px)') &&
+  refresh.includes('grid-template-columns:minmax(190px,210px) minmax(0,1fr)'));
+
+check('phone layout stacks the conversation and side panels without internal gutter tracks',
+  refresh.includes('@media(max-width:760px)') &&
+  refresh.includes('display:flex;flex-direction:column;width:100%;height:auto;min-height:0;overflow:visible') &&
+  refresh.includes('scrollbar-gutter:auto'));
+
+check('phone layout explicitly puts the conversation before properties and requester context',
+  refresh.includes('.deskapp .ticket>.conv{order:0;min-height:0}') &&
+  refresh.includes('.deskapp .ticket>.props{order:1;display:grid;') &&
+  refresh.includes('.deskapp .ticket>.info{order:2;display:grid;'));
+
+check('conversation header toolbar leaves absolute positioning before controls get cramped',
+  refresh.includes('@media(max-width:1500px)') &&
+  refresh.includes('position:static!important;order:5'));
+
+check('conversation search and date filters use a constrained responsive grid',
+  refresh.includes('grid-template-columns:minmax(0,1fr) minmax(112px,132px) minmax(112px,132px) 36px'));
+
+check('reply tabs, AI controls, action buttons and editor rows can wrap',
+  refresh.includes('.deskapp .ticket .compose .modes,') &&
+  refresh.includes('.deskapp .ticket .compose .aibar,') &&
+  refresh.includes('.deskapp .ticket .compose .cbar{') &&
+  refresh.includes('.deskapp .ticket .compose .ae-row{display:flex;flex-wrap:wrap;gap:6px}'));
+
+check('ticket layout cache keys were bumped so clients receive the corrected CSS',
+  html.includes('desk-polish.css?v=ticket-workspace-density-20261231') &&
+  html.includes('desk-refresh.css?v=ticket-workspace-responsive-20261231') &&
+  !html.includes('desk-refresh.css?v=reports-analytics-refresh-20261203'));
+
+done();
