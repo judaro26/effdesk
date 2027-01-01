@@ -1096,3 +1096,58 @@
   .deskapp .chat-agent-workspace .chat-agent-conversation .conversation-filter{gap:6px}
   .deskapp .chat-agent-workspace .chat-agent-conversation .compose{padding:9px}
 }
+
+/* Ticket workspace density: give the conversation and composer more usable space. */
+.deskapp .ticket{
+  grid-template-columns:minmax(210px,232px) minmax(0,1fr) minmax(220px,252px);
+  min-width:0;
+}
+.deskapp .ticket>.props,
+.deskapp .ticket>.info{min-width:0;padding:14px 12px}
+.deskapp .ticket>.conv{
+  min-width:0;
+  border-left:1px solid var(--eff-border);
+  border-right:1px solid var(--eff-border);
+}
+.deskapp .ticket .conv .ch{padding:13px 16px 11px}
+.deskapp .ticket .conv .ch h2{font-size:17px;line-height:1.25}
+.deskapp .ticket .thread{
+  min-height:0;
+  padding:16px clamp(12px,1.8vw,24px);
+  gap:13px;
+}
+.deskapp .ticket .msg-b{max-width:min(820px,88%);padding:11px 14px}
+.deskapp .ticket .msg-b .mt{line-height:1.58}
+.deskapp .ticket .compose{padding:10px 13px 12px}
+.deskapp .ticket .compose .modes{margin-bottom:7px}
+.deskapp .ticket .compose .cbar{margin-top:7px}
+.deskapp .ticket .props .pcard,
+.deskapp .ticket .info .pcard{padding:10px}
+@media(min-width:1400px){
+  .deskapp .ticket{grid-template-columns:minmax(220px,248px) minmax(0,1fr) minmax(230px,270px)}
+  .deskapp .ticket .thread{padding-inline:clamp(18px,2vw,30px)}
+}
+@media(max-width:1100px) and (min-width:701px){
+  .deskapp .ticket{grid-template-columns:minmax(190px,210px) minmax(0,1fr)}
+  .deskapp .ticket>.info{
+    grid-column:1/-1;
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));
+    gap:10px;
+    padding:12px;
+    border-left:0;
+    border-top:1px solid var(--eff-border);
+    max-height:none;
+    overflow:visible;
+  }
+  .deskapp .ticket>.info>h3{grid-column:1/-1;margin:4px 0 0}
+  .deskapp .ticket>.info>.pcard,
+  .deskapp .ticket>.info>.side-c{min-width:0;margin:0}
+}
+@media(max-width:700px){
+  .deskapp .ticket>.props,
+  .deskapp .ticket>.info{padding:12px 10px}
+  .deskapp .ticket .conv .ch{padding:12px 11px}
+  .deskapp .ticket .thread{padding:12px 10px;gap:11px}
+  .deskapp .ticket .compose{padding:9px 10px 11px}
+}
