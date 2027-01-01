@@ -10,6 +10,7 @@ import { getEntitlements } from './billing.js';
 import { shipReport, info as logInfo, error as logError } from './log.js';
 import { performanceOverview } from './performance.js';
 import { grafanaConfig, testGrafanaConnection, exportGrafanaSnapshot } from './grafana-otlp.js';
+import { submitProductFeedback } from './product-feedback.js';
 
 const clean = (v, n) => String(v == null ? '' : v).replace(/\u0000/g, '').trim().slice(0, n);
 const fail = (error, st = 400) => ({ ok: false, status: st, error });
@@ -58,6 +59,8 @@ export async function run(action, b, { pool, mailer, env = process.env, actor })
     case 'status-incident-update': return status.postUpdate(pool, actor, b.id, b);
     case 'status-incident-edit': return status.editIncident(pool, b.id, b);
     case 'status-incident-delete': return status.deleteIncident(pool, b.id);
+    // ----- EffDesk product feedback (separate from tenant CSAT)
+    case 'product-feedback-submit': return submitProductFeedback(pool, b, { env, actor });
     // ----- site-wide settings
     case 'settings-get': return { ok: true, settings: await settings(pool, 0) };
     case 'settings-save': { const keys = ['announcement', 'signups'].filter(k => b[k] !== undefined); if (!keys.length) return fail('Nothing to save.'); let last; for (const k of keys) { last = await saveSetting(pool, k, b[k], actor); if (!last.ok) return last; } return { ok: true, settings: await settings(pool, 0) }; }
