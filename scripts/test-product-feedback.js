@@ -1,0 +1,18 @@
+import { check, done } from './lib/check.js';
+import { freshDb } from './lib/pg-temp.js';
+import { migrate } from './migrate.js';
+import { makePool } from '../src/db.js';
+import { submitProductFeedback } from '../src/product-feedback.js';
+const { url } = await freshDb('ai'); await migrate(url); const pool = makePool(url);
+const base = { kind: 'bug', title: 'Ticket composer layout', body: 'The composer leaves too little room for messages.' };
+let calls = 0;
+const fetchFn = async (url, options) => { calls++; check('GitHub issue request uses the configured token server-side', options.headers.Authorization === 'Bearer test-token'); const payload = JSON.parse(options.body); check('GitHub issue contains type and description', payload.title.startsWith('[BUG]') && payload.body.includes(base.body)); return new Response(JSON.stringify({ number: 123, html_url: 'https://github.com/judaro26/effdesk/issues/123' }), { status: 201, headers: { 'content-type': 'application/json' } }); };
+const missing = await submitProductFeedback(pool, base, { env: {}, actor: 'boss@effdesk.test', fetchFn });
+check('delivery fails closed when GitHub is not configured', !missing.ok && missing.status === 503 && calls === 0);
+const invalid = await submitProductFeedback(pool, { ...base, kind: 'csat' }, { env: { EFFDESK_FEEDBACK_GITHUB_TOKEN: 'test-token' }, actor: 'boss@effdesk.test', fetchFn });
+check('CSAT and unknown categories cannot enter product feedback', !invalid.ok && calls === 0);
+const sent = await submitProductFeedback(pool, base, { env: { EFFDESK_FEEDBACK_GITHUB_TOKEN: 'test-token' }, actor: 'boss@effdesk.test', fetchFn });
+check('valid feedback creates a GitHub issue and records the reference', sent.ok && sent.issueNumber === 123 && calls === 1);
+const row = (await pool.query('select kind,title,github_issue_url from platform_feedback')).rows[0];
+check('feedback is stored separately from tenant CSAT', row.kind === 'bug' && row.title === base.title && row.github_issue_url.endsWith('/issues/123'));
+await pool.end(); done();
