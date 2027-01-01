@@ -75,13 +75,21 @@ The current monitor creates a report issue, not a code fix. Every diagnosis, cha
 
 The Watchdog is a separate GitHub Actions workflow from Sentinel. It reads only run metadata for `.github/workflows/effdesk-sentinel.yml` on `main`. It creates one deduplicated public issue when the latest scheduled run fails, remains active beyond 45 minutes, or no successful run has completed within 6.5 hours. The hourly workflow uses the job-scoped GitHub token with `actions: read`, `contents: read` for checkout, and `issues: write`; it has no workflow-write, deployment, production, database, or AI access. Manual runs default to dry-run mode. The Watchdog can detect failures or missed runs of the Sentinel workflow while GitHub Actions is operating, but it cannot detect a platform-wide GitHub Actions scheduling outage that also prevents the Watchdog from running. That stronger guarantee would require an external heartbeat monitor.
 
+### Sentinel Investigator evidence packets
+
+The first Autonomous Investigator milestone is a deterministic evidence-packet boundary, not an AI diagnosis. `src/sentinel-investigator.js` accepts already-normalized Sentinel signals and projects only a strict allowlist of public engineering metadata into bounded packets. It groups related signals by type, deduplicates by fingerprint, limits packet counts, and supplies investigation questions for a human reviewer or a future approved model.
+
+Accepted signal types are GitHub Actions workflow failures, canonical Netlify deployment failures, canonical Netlify preview failures, and the fixed public application-liveness signal. URLs, commit SHAs, numeric identifiers, fingerprints, and status fields are validated before inclusion. Unknown signal types and unsafe URLs are rejected. The packet contains no workflow logs, source diffs, customer messages, tenant identifiers, database data, secrets, or deployment environment values.
+
+This milestone does not call a model, construct a provider request, persist an investigation, create a PR, or perform remediation. Each packet explicitly records inference disabled, no customer data, no production/database access, no actions taken, and human approval required. The test suite covers signal validation, deduplication, type grouping, bounded output, and unsafe URL rejection.
+
 ## Next gated capabilities
 
 | Stage | Capability | Required gate |
 |---|---|---|
 | 1 | GitHub Actions Sentinel | Included in this release; deterministic only |
 | 2 | Sanitized application-health signals | Public process-liveness probe included; aggregate telemetry still requires dedicated read-only credentials and a reviewed privacy contract |
-| 3 | AI incident investigation | Approved provider, strict data minimization, budget cap, no raw customer data |
+| 3 | AI incident investigation | Evidence-packet boundary implemented; provider activation still requires separate approval, strict data minimization, budget cap, and no raw customer data |
 | 4 | Feature/bug implementation | Explicit task approval, isolated branch/workspace, bounded file scope |
 | 5 | Independent quality validation | Existing security suite, regression tests, preview checks, evidence report |
 | 6 | Human-reviewed PR delivery | Agent may open a PR; owner reviews and merges |
@@ -105,6 +113,7 @@ Run the deterministic monitor tests:
 
 ```sh
 node scripts/test-sentinel.js
+node scripts/test-sentinel-investigator.js
 ```
 
 Tests use mocked GitHub API responses. They make no network calls, no model calls, and no database connections.
