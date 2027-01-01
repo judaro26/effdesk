@@ -199,7 +199,7 @@ assert.equal(runResult.mode, 'report_only');
 assert.equal(runResult.failureCount, 1);
 assert.equal(runResult.created.length, 3);
 assert.equal(runResult.created[0].number, 222);
-assert.equal(apiCalls.length, 8);
+assert.equal(apiCalls.length, 9);
 assert.equal(runResult.deploymentFailureCount, 1);
 assert.ok(runResult.created.some(item => item.kind === 'netlify'));
 assert.ok(runResult.created.some(item => item.kind === 'netlify_pr_preview'));
@@ -271,7 +271,7 @@ const dryResult = await runSentinel({
 });
 assert.equal(dryResult.mode, 'dry_run');
 assert.equal(dryResult.created.length, 1);
-assert.deepEqual(dryCalls, ['GET', 'GET', 'GET', 'GET']);
+assert.deepEqual(dryCalls, ['GET', 'GET', 'GET', 'GET', 'GET']);
 
 let nonMainFetches = 0;
 const nonMain = await runSentinel({
