@@ -66,6 +66,10 @@ await page.evaluate(() => {
 });
 const articleArea = page.locator('[data-article-editor]'), clearArticle = async () => { await page.evaluate(() => { document.querySelector('[data-article-editor]').innerHTML = '<p><br></p>'; }); await articleArea.click(); };
 check('the shared article editor exposes the rich toolbar and HTML source mode', await page.locator('.ae-bar .ed-btn').count() >= 20 && await page.locator('[data-cmd=source]').count() === 1);
+await clearArticle(); await page.keyboard.type('---');
+check('the shared ticket composer converts --- immediately without Enter', await page.locator('[data-article-editor] hr').count() === 1);
+await clearArticle(); await page.keyboard.type(String.fromCharCode(96).repeat(3));
+check('the shared ticket composer opens a code block immediately without Enter', await page.locator('[data-article-editor] pre code').count() === 1);
 await clearArticle(); await page.keyboard.type('---'); await page.keyboard.press('Enter');
 check('the shared editor converts --- then Enter into a horizontal rule', await page.locator('[data-article-editor] hr').count() === 1);
 await clearArticle(); await page.keyboard.type(String.fromCharCode(96).repeat(3)); await page.keyboard.press('Enter'); await page.keyboard.type('const x = 1;');
