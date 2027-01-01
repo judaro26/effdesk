@@ -958,7 +958,9 @@ export async function helpCenter(req, { pool, mailer, store, env = process.env, 
     const f = await form(); if (!tokenOk(env, org.id, n, f.get('t'))) return notFound();
     const ok = await rate(pool, org.id, n, f.get('r'), f.get('comment')); if (!ok) return notFound();
     // Share only the numeric rating with subscribed workspace webhooks; free-text feedback stays in EffDesk.
-    await emitHook(pool, org.id, 'csat.submitted', n, { csat: { rating: Number(f.get('r')), scale: 5, ratedAt: new Date(now).toISOString() } });
+    const rawRating = f.get('r');
+    const rating = rawRating === 'good' ? 5 : rawRating === 'bad' ? 1 : Number(rawRating);
+    await emitHook(pool, org.id, 'csat.submitted', n, { csat: { rating, scale: 5, ratedAt: new Date(now).toISOString() } });
     return html(200, pages.csatPage({ org, lang, base, number: n, token: '', done: true }));
   }
   // customer portal
