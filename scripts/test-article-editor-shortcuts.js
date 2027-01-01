@@ -75,6 +75,21 @@ function typeWithoutInputMetadata(text) {
   }
 }
 
+function typeWithKeyupFallback(text) {
+  for (const character of text) {
+    const range = selection.getRangeAt(0);
+    const node = document.createTextNode(character);
+    range.insertNode(node);
+    range.setStartAfter(node);
+    range.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    // Simulate WebKit's post-edit caret becoming reliable on keyup rather
+    // than relying on InputEvent.data or InputEvent.inputType.
+    area.dispatchEvent(new window.KeyboardEvent('keyup', { key: character, bubbles: true }));
+  }
+}
+
 reset();
 typeWithoutInputMetadata('---');
 check('typing --- immediately inserts a horizontal rule in the actual ticket composer',
@@ -93,6 +108,46 @@ check('typing ___ immediately inserts a horizontal rule',
 reset();
 typeWithoutInputMetadata('***');
 check('typing *** immediately inserts a horizontal rule',
+  area.querySelectorAll('hr').length === 1);
+
+reset();
+let persistedHtml = '';
+area.addEventListener('input', function () { persistedHtml = editor.getHtml(); });
+typeWithKeyupFallback('---');
+check('keyup fallback transforms --- even when no input event is delivered',
+  area.querySelectorAll('hr').length === 1);
+
+check('shortcut transformation dispatches input after conversion so the ticket draft stores rich HTML',
+  /<hr\\s*\\/?\s*>/i.test(persistedHtml) && !/---/.test(persistedHtml));
+
+reset();
+typeWithKeyupFallback('```');
+check('keyup fallback opens a code block without an input event',
+  area.querySelectorAll('pre code').length === 1);
+
+reset();
+const directText = document.createTextNode('');
+area.replaceChildren(directText);
+area.focus();
+for (const character of '---') {
+  directText.appendData(character);
+  const directRange = document.createRange();
+  directRange.setStart(directText, directText.length); directRange.collapse(true);
+  selection.removeAllRanges(); selection.addRange(directRange);
+  area.dispatchEvent(new window.KeyboardEvent('keyup', { key: character, bubbles: true }));
+}
+check('a direct text node under the contenteditable root is normalized and converted',
+  area.querySelectorAll('hr').length === 1);
+
+reset();
+const rootText = document.createTextNode('---');
+area.replaceChildren(rootText);
+area.focus();
+const rootRange = document.createRange();
+rootRange.setStart(area, 1); rootRange.collapse(true);
+selection.removeAllRanges(); selection.addRange(rootRange);
+area.dispatchEvent(new window.KeyboardEvent('keyup', { key: '-', bubbles: true }));
+check('a root-level Safari caret offset resolves the previous text node and converts the marker',
   area.querySelectorAll('hr').length === 1);
 
 reset();
