@@ -71,9 +71,10 @@ check('ordinary text containing --- is not converted',
 reset();
 const list = document.createElement('ul'), item = document.createElement('li');
 item.textContent = '---'; list.appendChild(item); area.replaceChildren(list);
+area.focus();
 const listRange = document.createRange(); listRange.selectNodeContents(item); listRange.collapse(false);
 selection.removeAllRanges(); selection.addRange(listRange);
-area.focus(); area.dispatchEvent(new window.Event('input', { bubbles: true }));
+area.dispatchEvent(new window.Event('input', { bubbles: true }));
 check('marker text inside a list item is left unchanged',
   area.querySelectorAll('li').length === 1 && area.querySelectorAll('hr').length === 0);
 
