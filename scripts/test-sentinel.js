@@ -143,7 +143,7 @@ const recentBurst = Array.from({ length: 100 }, (_, index) => baseRun({
   id: 20000 + index,
   workflow_id: 700 + index,
   head_sha: (index + 1).toString(16).padStart(40, '0'),
-  updated_at: '2027-01-01T10:00:00.000Z'
+  updated_at: index === 99 ? '2026-12-31T23:00:00.000Z' : '2027-01-01T10:00:00.000Z'
 }));
 const coverageResult = await runSentinel({
   env,
@@ -157,7 +157,7 @@ const coverageResult = await runSentinel({
 });
 assert.equal(coverageResult.apiRunsTruncated, false, '100 recent runs still cover the full lookback window');
 
-const oldBurst = recentBurst.map(run => ({ ...run, updated_at: '2026-12-31T23:00:00.000Z' }));
+const oldBurst = recentBurst.map(run => ({ ...run, updated_at: '2027-01-01T01:00:00.000Z' }));
 const incompleteCoverage = await runSentinel({
   env: { ...env, SENTINEL_DRY_RUN: 'true' },
   fetchImpl: async (url) => {
