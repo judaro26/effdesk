@@ -66,6 +66,24 @@ check('conversation summary and export-note controls share the header instead of
   refresh.includes('.deskapp .ticket .conv>.ch .chtools>.ctools') &&
   refresh.includes('grid-column:1/-1;grid-row:2'));
 
+check('desktop conversation header keeps search, history, export and summary actions on one compact row',
+  refresh.includes('@media(min-width:1181px)') &&
+  refresh.includes('grid-template-columns:minmax(300px,1fr) 27px 27px 128px minmax(180px,max-content)') &&
+  refresh.includes('grid-column:5;grid-row:1'));
+
+check('table-only formatting controls are actually hidden until a table cell is selected',
+  refresh.includes('.deskapp .ticket .compose .ae-tools[hidden]{display:none!important}'));
+
+check('reply mode and AI controls use compact 25px controls and reduced composer padding',
+  refresh.includes('.deskapp .ticket .compose{') &&
+  refresh.includes('padding:4px 9px 6px') &&
+  refresh.includes('min-height:25px;height:25px'));
+
+check('the primary editor ribbon uses compact controls without showing an unused table-actions row',
+  refresh.includes('.deskapp .ticket .compose .ae-primary-row .ed-btn{') &&
+  refresh.includes('min-width:26px;min-height:25px;height:25px') &&
+  refresh.includes('.deskapp .ticket .compose .ae-tools[hidden]{display:none!important}'));
+
 check('the article editor toolbar wraps without creating a horizontal overflow strip',
   refresh.includes('.deskapp .ticket .compose .ae-bar{') &&
   refresh.includes('display:grid;grid-template-columns:minmax(0,1fr);gap:3px;') &&
@@ -109,7 +127,7 @@ check('reply tabs, AI controls, action buttons and editor rows can wrap',
 
 check('ticket layout cache keys were bumped so clients receive the corrected CSS',
   html.includes('desk-polish.css?v=ticket-workspace-density-20261231') &&
-  html.includes('desk-refresh.css?v=agent-workspace-compact-ui-20270101') &&
+  html.includes('desk-refresh.css?v=ticket-section-height-compact-20270101') &&
   !html.includes('desk-refresh.css?v=reports-analytics-refresh-20261203'));
 
 done();
