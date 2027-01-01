@@ -65,6 +65,9 @@ jobs:
       - name: Test Investigator private runtime operational readiness
         run: node scripts/test-ai-investigator-runtime-readiness.js
 
+      - name: Test EffDesk Sentinel monitoring and safe issue reporting
+        run: node scripts/test-sentinel.js
+
       - name: Test concurrent migration safety
         run: node scripts/test-migration-lock.js
 

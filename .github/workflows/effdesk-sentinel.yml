@@ -1,0 +1,48 @@
+name: EffDesk Sentinel
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Run checks without creating GitHub issues
+        required: true
+        type: boolean
+        default: true
+
+# Sentinel can inspect Actions runs and create deduplicated issues only.
+# It cannot write repository contents, pull requests, deployments, or secrets.
+permissions:
+  actions: read
+  contents: read
+  issues: write
+
+concurrency:
+  group: effdesk-sentinel-main
+  cancel-in-progress: false
+
+jobs:
+  sentinel:
+    if: github.ref == 'refs/heads/main'
+    name: Scheduled engineering health monitor
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
+      GITHUB_REF_NAME: ${{ github.ref_name }}
+      SENTINEL_LOOKBACK_HOURS: '12'
+      SENTINEL_MAX_NEW_ISSUES: '3'
+      SENTINEL_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run deterministic Sentinel checks
+        run: node scripts/run-sentinel.js
