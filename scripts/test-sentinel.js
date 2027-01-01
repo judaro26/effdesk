@@ -185,7 +185,7 @@ assert.equal(runResult.mode, 'report_only');
 assert.equal(runResult.failureCount, 1);
 assert.equal(runResult.created.length, 3);
 assert.equal(runResult.created[0].number, 222);
-assert.equal(apiCalls.length, 7);
+assert.equal(apiCalls.length, 8);
 assert.equal(runResult.deploymentFailureCount, 1);
 assert.ok(runResult.created.some(item => item.kind === 'netlify'));
 assert.ok(runResult.created.some(item => item.kind === 'netlify_pr_preview'));
