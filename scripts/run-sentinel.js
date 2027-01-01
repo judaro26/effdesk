@@ -1,0 +1,106 @@
+// scripts/run-sentinel.js: scheduled, metadata-only GitHub Actions monitor.
+// Requires only the job-scoped GITHUB_TOKEN. It never reads logs or source code.
+import { pathToFileURL } from 'node:url';
+import { getSentinelConfig, buildSentinelReport, createSentinelIssue } from '../src/sentinel.js';
+
+const MAX_RESPONSE_BYTES = 2_000_000;
+const API_VERSION = '2022-11-28';
+
+function parseRepository(value) {
+  const match = /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/.exec(String(value || ''));
+  if (!match || match[1] === '.' || match[2] === '.' || match[1] === '..' || match[2] === '..') {
+    throw new Error('GITHUB_REPOSITORY must use owner/repository format.');
+  }
+  return match[1] + '/' + match[2];
+}
+
+async function githubJson(fetchImpl, url, token, { method = 'GET', body } = {}) {
+  let response;
+  try {
+    response = await fetchImpl(url, {
+      method,
+      redirect: 'error',
+      headers: {
+        accept: 'application/vnd.github+json',
+        authorization: 'Bearer ' + token,
+        'x-github-api-version': API_VERSION,
+        'user-agent': 'EffDesk-Sentinel/1.0.0',
+        ...(body ? { 'content-type': 'application/json' } : {})
+      },
+      ...(body ? { body: JSON.stringify(body) } : {})
+    });
+  } catch {
+    throw new Error('GitHub API could not be reached; Sentinel stopped without making further changes.');
+  }
+  let raw;
+  try { raw = await response.text(); } catch {
+    throw new Error('GitHub API response could not be read; Sentinel stopped safely.');
+  }
+  if (Buffer.byteLength(raw, 'utf8') > MAX_RESPONSE_BYTES) {
+    throw new Error('GitHub API response exceeded the Sentinel safety limit.');
+  }
+  if (!response.ok) {
+    throw new Error('GitHub API request failed with HTTP ' + response.status + '; Sentinel stopped safely.');
+  }
+  try { return raw ? JSON.parse(raw) : {}; } catch {
+    throw new Error('GitHub API returned invalid JSON; Sentinel stopped safely.');
+  }
+}
+
+export async function runSentinel({ env = process.env, fetchImpl = globalThis.fetch, now = Date.now() } = {}) {
+  const config = getSentinelConfig(env);
+  if (!config.enabled) return { ok: true, skipped: true, reason: 'disabled_by_environment' };
+  if (env.GITHUB_REF_NAME && env.GITHUB_REF_NAME !== 'main') {
+    return { ok: true, skipped: true, reason: 'non_main_ref' };
+  }
+  if (typeof fetchImpl !== 'function') throw new Error('Sentinel requires a fetch implementation.');
+  const token = String(env.GITHUB_TOKEN || '').trim();
+  if (!token) throw new Error('GITHUB_TOKEN is required; Sentinel did not run.');
+  const repository = parseRepository(env.GITHUB_REPOSITORY);
+  const base = 'https://api.github.com/repos/' + repository;
+  const runData = await githubJson(fetchImpl, base + '/actions/runs?branch=' + encodeURIComponent(config.branch) + '&per_page=' + config.maxWorkflowRuns, token);
+  const openIssueData = await githubJson(fetchImpl, base + '/issues?state=open&per_page=100&sort=updated&direction=desc', token);
+  const runs = Array.isArray(runData.workflow_runs) ? runData.workflow_runs : [];
+  const issues = Array.isArray(openIssueData) ? openIssueData : [];
+  const report = buildSentinelReport({
+    runs, openIssues: issues, now, lookbackHours: config.lookbackHours,
+    maxNewIssues: config.maxNewIssues, branch: config.branch
+  });
+  const created = [];
+  for (const finding of report.selected) {
+    const issue = createSentinelIssue(finding);
+    if (config.dryRun) {
+      created.push({ dryRun: true, title: issue.title, fingerprint: finding.fingerprint });
+      continue;
+    }
+    const result = await githubJson(fetchImpl, base + '/issues', token, { method: 'POST', body: issue });
+    if (!Number.isSafeInteger(Number(result.number)) || typeof result.html_url !== 'string') {
+      throw new Error('GitHub accepted an issue request but returned an incomplete issue; review the repository before retrying.');
+    }
+    created.push({ number: Number(result.number), url: result.html_url, title: issue.title, fingerprint: finding.fingerprint });
+  }
+  return {
+    ok: true,
+    skipped: false,
+    mode: config.dryRun ? 'dry_run' : 'report_only',
+    repository,
+    lookbackHours: config.lookbackHours,
+    scannedRuns: runs.length,
+    apiRunsTruncated: Number(runData.total_count) > runs.length,
+    failureCount: report.failureCount,
+    duplicateCount: report.duplicateCount,
+    newFindingCount: report.newFindingCount,
+    deferredCount: report.deferredCount,
+    created
+  };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    const result = await runSentinel();
+    console.log(JSON.stringify(result, null, 2));
+  } catch (error) {
+    console.error('EffDesk Sentinel stopped safely: ' + (error?.message || 'Unknown error'));
+    process.exitCode = 1;
+  }
+}
