@@ -46,6 +46,12 @@ check('conversation summarize and print options are nested in the header toolbar
   desk.includes('hdrTools.appendChild(tools)') &&
   !desk.includes('        tools,\n        permanentNotice'));
 
+const centerStart = desk.indexOf("var center = el('section', { class: 'col conv' }");
+const centerEnd = desk.indexOf('// right column: requester', centerStart);
+const centerMarkup = centerStart >= 0 && centerEnd > centerStart ? desk.slice(centerStart, centerEnd) : '';
+check('the conversation header consolidation renders a permanently-closed notice only once',
+  (centerMarkup.match(/permanentNotice/g) || []).length === 1);
+
 check('the formatting ribbon exposes common tools and keeps specialist controls in a collapsed More panel',
   readFileSync(new URL('../public/js/article-editor.js', import.meta.url), 'utf8').includes("class: 'ae-primary-row'") &&
   readFileSync(new URL('../public/js/article-editor.js', import.meta.url), 'utf8').includes("class: 'ae-more-tools', hidden: 'hidden'") &&
