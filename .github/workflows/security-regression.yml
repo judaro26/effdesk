@@ -68,6 +68,9 @@ jobs:
       - name: Test EffDesk Sentinel monitoring and safe issue reporting
         run: node scripts/test-sentinel.js
 
+      - name: Test Sentinel metadata-only investigation packets
+        run: node scripts/test-sentinel-investigator.js
+
       - name: Test Sentinel schedule watchdog and self-monitoring
         run: node scripts/test-sentinel-watchdog.js
 
