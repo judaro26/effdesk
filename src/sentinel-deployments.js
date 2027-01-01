@@ -40,6 +40,33 @@ export function buildNetlifyDeploymentFindings(statuses = [], { headSha, now = D
   return Object.freeze({ findings: Object.freeze(findings), selected: Object.freeze(findings.filter(item => !known.has(item.fingerprint))), duplicateCount: findings.filter(item => known.has(item.fingerprint)).length });
 }
 
+
+export function buildNetlifyPullRequestFindings(pullRequests = [], statusesByPullRequest = [], { now = Date.now(), lookbackHours = 12, openIssues = [], maxPullRequests = 25 } = {}) {
+  const known = new Set();
+  for (const issue of openIssues) {
+    if (!issue || issue.pull_request || typeof issue.body !== 'string') continue;
+    for (const match of issue.body.matchAll(/<!-- effdesk-sentinel-netlify:([a-f0-9]{64}) -->/g)) known.add(match[1]);
+  }
+  const validPrs = new Map();
+  for (const pr of pullRequests.slice(0, maxPullRequests)) {
+    const number = Number(pr?.number);
+    const sha = String(pr?.head?.sha || '').toLowerCase();
+    if (Number.isSafeInteger(number) && number > 0 && /^[a-f0-9]{7,64}$/.test(sha)) validPrs.set(sha, number);
+  }
+  const unique = new Map();
+  for (const entry of statusesByPullRequest) {
+    const sha = String(entry?.sha || '').toLowerCase();
+    const number = validPrs.get(sha);
+    if (!number || !Array.isArray(entry.statuses)) continue;
+    for (const status of entry.statuses) {
+      const finding = normalizeNetlifyStatus(status, { headSha: sha, now, lookbackHours });
+      if (finding) unique.set(finding.fingerprint, Object.freeze({ ...finding, pullRequestNumber: number }));
+    }
+  }
+  const findings = [...unique.values()].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  return Object.freeze({ findings: Object.freeze(findings), selected: Object.freeze(findings.filter(item => !known.has(item.fingerprint))), duplicateCount: findings.filter(item => known.has(item.fingerprint)).length, pullRequestsScanned: validPrs.size });
+}
+
 export function createNetlifyDeploymentIssue(finding) {
   if (!/^[a-f0-9]{64}$/.test(String(finding?.fingerprint || ''))) throw new Error('A valid deployment fingerprint is required.');
   const context = clean(finding.context, 120).replace(/[|]/g, '\\|');
@@ -47,12 +74,13 @@ export function createNetlifyDeploymentIssue(finding) {
     '<!-- effdesk-sentinel-netlify:' + finding.fingerprint + ' -->',
     '## Automated deployment-health signal',
     '',
-    'EffDesk Sentinel detected a failed Netlify deployment status reported by GitHub for the current main commit.',
+    'EffDesk Sentinel detected a failed Netlify deployment status reported by GitHub for a monitored commit.' + (finding.pullRequestNumber ? ' This commit belongs to open PR #' + finding.pullRequestNumber + '.' : ' This is the current main commit.'),
     '',
     '| Field | Value |', '|---|---|',
     '| Provider context | ' + context + ' |',
     '| State | ' + clean(finding.state, 20) + ' |',
     '| Commit | ' + clean(finding.headSha, 64) + ' |',
+    ...(finding.pullRequestNumber ? ['| Pull request | #' + finding.pullRequestNumber + ' |'] : []),
     '| Reported | ' + clean(finding.createdAt, 40) + ' |',
     '| Deployment details | [Open Netlify deployment](' + finding.targetUrl + ') |',
     '',

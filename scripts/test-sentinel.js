@@ -8,7 +8,7 @@ import {
   createSentinelIssue
 } from '../src/sentinel.js';
 import { runSentinel } from './run-sentinel.js';
-import { normalizeNetlifyStatus, buildNetlifyDeploymentFindings, createNetlifyDeploymentIssue } from '../src/sentinel-deployments.js';
+import { normalizeNetlifyStatus, buildNetlifyDeploymentFindings, buildNetlifyPullRequestFindings, createNetlifyDeploymentIssue } from '../src/sentinel-deployments.js';
 
 const now = Date.parse('2027-01-01T12:00:00.000Z');
 const baseRun = (overrides = {}) => {
@@ -48,6 +48,7 @@ assert.ok(workflowSource.includes('actions: read'));
 assert.ok(workflowSource.includes('contents: read'));
 assert.ok(workflowSource.includes('issues: write'));
 assert.ok(workflowSource.includes('statuses: read'));
+assert.ok(workflowSource.includes('pull-requests: read'));
 assert.ok(!workflowSource.includes('statuses: write'));
 assert.ok(!workflowSource.includes('contents: write'));
 assert.ok(!workflowSource.includes('pull-requests: write'));
@@ -79,6 +80,16 @@ assert.equal(normalizeNetlifyStatus({ ...netlifyStatus, target_url: 'https://app
 const deploymentReport = buildNetlifyDeploymentFindings([netlifyStatus, netlifyStatus], { headSha: 'a'.repeat(40), now });
 assert.equal(deploymentReport.findings.length, 1);
 assert.equal(deploymentReport.selected.length, 1);
+const prDeploymentReport = buildNetlifyPullRequestFindings(
+  [{ number: 409, head: { sha: 'b'.repeat(40) } }],
+  [{ sha: 'b'.repeat(40), statuses: [netlifyStatus] }],
+  { now }
+);
+assert.equal(prDeploymentReport.pullRequestsScanned, 1);
+assert.equal(prDeploymentReport.findings.length, 1);
+assert.equal(prDeploymentReport.findings[0].pullRequestNumber, 409);
+const prDeploymentIssue = createNetlifyDeploymentIssue(prDeploymentReport.findings[0]);
+assert.ok(prDeploymentIssue.body.includes('Pull request | #409'));
 const deploymentIssue = createNetlifyDeploymentIssue(normalizedDeployment);
 assert.ok(deploymentIssue.body.includes('no AI inference'));
 assert.ok(deploymentIssue.body.includes('<!-- effdesk-sentinel-netlify:' + normalizedDeployment.fingerprint + ' -->'));
@@ -154,6 +165,8 @@ const fakeFetch = async (url, options = {}) => {
   apiCalls.push({ url, method: options.method || 'GET', headers: options.headers });
   if (url.includes('/actions/runs?')) return response({ total_count: 1, workflow_runs: [baseRun()] });
   if (url.includes('/commits/main/status')) return response({ sha: 'a'.repeat(40), statuses: [netlifyStatus] });
+  if (url.includes('/commits/' + 'b'.repeat(40) + '/status')) return response({ sha: 'b'.repeat(40), statuses: [netlifyStatus] });
+  if (url.includes('/pulls?state=open')) return response([{ number: 409, head: { sha: 'b'.repeat(40) } }]);
   if (url.includes('/issues?state=open')) return response([]);
   if (url.endsWith('/issues') && options.method === 'POST') return response({
     number: 222,
@@ -170,11 +183,13 @@ const runResult = await runSentinel({ env, fetchImpl: fakeFetch, now });
 assert.equal(runResult.ok, true);
 assert.equal(runResult.mode, 'report_only');
 assert.equal(runResult.failureCount, 1);
-assert.equal(runResult.created.length, 2);
+assert.equal(runResult.created.length, 3);
 assert.equal(runResult.created[0].number, 222);
-assert.equal(apiCalls.length, 5);
+assert.equal(apiCalls.length, 8);
 assert.equal(runResult.deploymentFailureCount, 1);
 assert.ok(runResult.created.some(item => item.kind === 'netlify'));
+assert.ok(runResult.created.some(item => item.kind === 'netlify_pr_preview'));
+assert.equal(runResult.pullRequestsScanned, 1);
 assert.ok(apiCalls.every(call => call.headers.authorization === 'Bearer test-only-token'));
 
 const recentBurst = Array.from({ length: 100 }, (_, index) => baseRun({
@@ -190,6 +205,7 @@ const coverageResult = await runSentinel({
   fetchImpl: async (url, options = {}) => {
     if (url.includes('/actions/runs?')) return response({ total_count: 200, workflow_runs: recentBurst });
     if (url.includes('/commits/main/status')) return response({ sha: 'a'.repeat(40), statuses: [] });
+    if (url.includes('/pulls?state=open')) return response([]);
     if (url.includes('/issues?state=open')) return response([]);
     if (options.method === 'POST') return response({ number: 300, html_url: 'https://github.com/judaro26/effdesk/issues/300' }, 201);
     throw new Error('Unexpected coverage API request.');
@@ -204,6 +220,7 @@ const incompleteCoverage = await runSentinel({
   fetchImpl: async (url) => {
     if (url.includes('/actions/runs?')) return response({ total_count: 200, workflow_runs: oldBurst });
     if (url.includes('/commits/main/status')) return response({ sha: 'a'.repeat(40), statuses: [] });
+    if (url.includes('/pulls?state=open')) return response([]);
     if (url.includes('/issues?state=open')) return response([]);
     throw new Error('Unexpected incomplete-coverage API request.');
   },
@@ -227,6 +244,7 @@ const dryResult = await runSentinel({
     dryCalls.push(options.method || 'GET');
     if (url.includes('/actions/runs?')) return response({ total_count: 1, workflow_runs: [baseRun()] });
     if (url.includes('/commits/main/status')) return response({ sha: 'a'.repeat(40), statuses: [] });
+    if (url.includes('/pulls?state=open')) return response([]);
     if (url.includes('/issues?state=open')) return response([]);
     throw new Error('Dry-run must not post issues.');
   },
@@ -234,7 +252,7 @@ const dryResult = await runSentinel({
 });
 assert.equal(dryResult.mode, 'dry_run');
 assert.equal(dryResult.created.length, 1);
-assert.deepEqual(dryCalls, ['GET', 'GET', 'GET']);
+assert.deepEqual(dryCalls, ['GET', 'GET', 'GET', 'GET']);
 
 let nonMainFetches = 0;
 const nonMain = await runSentinel({
