@@ -278,6 +278,44 @@
       return null;
     }
     function placeCaret(node) { var s = win.getSelection && win.getSelection(), r = doc.createRange(); if (!s) return; r.selectNodeContents(node); r.collapse(false); s.removeAllRanges(); s.addRange(r); }
+    var shortcutComposing = false;
+    function caretAtBlockEnd(block, selection) {
+      if (!selection || !selection.rangeCount || !selection.isCollapsed || !block.contains(selection.anchorNode)) return false;
+      var remainder = doc.createRange();
+      try { remainder.selectNodeContents(block); remainder.setStart(selection.anchorNode, selection.anchorOffset); }
+      catch (e) { return false; }
+      return !remainder.toString().replace(/[\u00a0\u200b]/g, '').length;
+    }
+    function applyTypedBlockShortcut() {
+      if (shortcutComposing || sourceMode) return false;
+      var selection = win.getSelection && win.getSelection(), block = activeBlock();
+      if (!block || !/^(P|DIV)$/.test(block.tagName) || !caretAtBlockEnd(block, selection)) return false;
+      var marker = block.textContent.replace(/[\u00a0\u200b]/g, ' ').trim();
+      if (/^(---+|___+|\*{3,})$/.test(marker)) {
+        var rule = doc.createElement('hr'), next = doc.createElement('p');
+        next.appendChild(doc.createElement('br'));
+        if (!block.parentNode) return false;
+        block.parentNode.replaceChild(rule, block);
+        rule.parentNode.insertBefore(next, rule.nextSibling);
+        placeCaret(next); updateTools(); countWords(); return true;
+      }
+      if (marker === String.fromCharCode(96, 96, 96)) {
+        var pre = doc.createElement('pre'), code = doc.createElement('code');
+        code.appendChild(doc.createTextNode('\u200b')); pre.appendChild(code);
+        if (!block.parentNode) return false;
+        block.parentNode.replaceChild(pre, block);
+        placeCaret(code); updateTools(); countWords(); return true;
+      }
+      return false;
+    }
+    area.addEventListener('compositionstart', function () { shortcutComposing = true; });
+    area.addEventListener('compositionend', function () { shortcutComposing = false; applyTypedBlockShortcut(); });
+    // Use the resulting editable DOM and caret, not InputEvent.data/inputType.
+    // Safari and IME paths do not expose those fields consistently.
+    area.addEventListener('input', function (ev) {
+      if (shortcutComposing || (ev && ev.isComposing)) return;
+      applyTypedBlockShortcut();
+    });
     area.addEventListener('keydown', function (ev) {
       var mod = ev.ctrlKey || ev.metaKey, k = String(ev.key).toLowerCase();
       if (mod && k === 'k') { ev.preventDefault(); run('link'); return; }
