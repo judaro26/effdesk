@@ -54,8 +54,10 @@ await clear(); await page.evaluate(() => {
   a.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
 });
 check('a Markdown pipe table wins over wrapper HTML and pastes as real table cells with links', await page.locator('.ed-area table').count() === 1 && await page.locator('.ed-area table tbody tr').count() === 2 && await page.locator('.ed-area table a').count() === 2 && /Hardware/.test(await page.locator('.ed-area table').innerText()));
-await clear(); await page.keyboard.type('```'); 
-check('typing three backticks makes a code block at once', await page.locator('.ed-area pre').count() === 1);
+await clear(); await page.keyboard.type('---');
+check('typing --- immediately inserts a horizontal rule without Enter', await page.locator('.ed-area hr').count() === 1 && /^---$/.test((await val()).trim()));
+await clear(); await page.keyboard.type('```');
+check('typing three backticks immediately opens a code block without Enter', await page.locator('.ed-area pre code').count() === 1 && (await page.locator('.ed-area pre').count()) === 1);
 await page.addScriptTag({ content: read('js/article-editor.js') });
 await page.evaluate(() => {
   document.body.innerHTML = '<main></main>';
