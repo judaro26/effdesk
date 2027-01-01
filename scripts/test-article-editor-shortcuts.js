@@ -17,6 +17,9 @@ const editor = window.EffArticleEditor.create(document, {
 });
 document.querySelector('main').appendChild(editor.el);
 const area = editor.area;
+const tableTools = editor.el.querySelector('[data-table-tools]');
+check('table-only formatting controls start hidden when the caret is outside a table',
+  !!tableTools && tableTools.hasAttribute('hidden'));
 const moreButton = editor.el.querySelector('[data-cmd="more-tools"]');
 const morePanel = editor.el.querySelector('.ae-more-tools');
 check('the primary formatting ribbon keeps common actions visible and advanced tools collapsed by default',
@@ -33,6 +36,20 @@ moreButton.click();
 check('the More menu can be collapsed again',
   moreButton.getAttribute('aria-expanded') === 'false' && morePanel.hasAttribute('hidden'));
 const selection = window.getSelection();
+const sampleTable = document.createElement('table');
+const sampleRow = document.createElement('tr');
+const sampleCell = document.createElement('td');
+sampleCell.textContent = 'cell';
+sampleRow.appendChild(sampleCell); sampleTable.appendChild(sampleRow); area.replaceChildren(sampleTable);
+area.focus();
+const cellRange = document.createRange(); cellRange.selectNodeContents(sampleCell); cellRange.collapse(false);
+selection.removeAllRanges(); selection.addRange(cellRange);
+area.dispatchEvent(new window.Event('keyup', { bubbles: true }));
+check('table editing controls appear when the caret enters a table cell',
+  !tableTools.hasAttribute('hidden'));
+editor.setHtml('');
+check('table editing controls hide again after leaving the table',
+  tableTools.hasAttribute('hidden'));
 
 function reset() {
   editor.setHtml('');

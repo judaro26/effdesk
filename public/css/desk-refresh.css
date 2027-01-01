@@ -1099,3 +1099,175 @@
   .deskapp .ticket .compose .ae-primary-row .ed-btn{min-height:28px;padding:3px 6px}
   .deskapp .ticket .compose .ae-area{padding:9px 10px;font-size:16px}
 }
+
+
+/* Final vertical-density pass based on the agent ticket workspace review.
+   Keep the conversation header to one compact tools row on desktop, keep the
+   reply controls shallow, and hide table-only actions unless the caret is in
+   a table cell (the generic .ae-row display rule otherwise defeats [hidden]). */
+
+/* One-row desktop conversation header. The subject and requester metadata stay
+   in a narrow left column; search, date range, history, export and summary live
+   together on the right. */
+@media(min-width:1181px){
+  .deskapp .ticket .conv>.ch{
+    display:grid!important;
+    grid-template-columns:minmax(185px,.42fr) minmax(0,1fr);
+    align-items:center;
+    gap:2px 12px;
+    padding:6px 11px 5px
+  }
+  .deskapp .ticket .conv>.ch>h2{
+    grid-column:1;grid-row:1;margin:0;font-size:16px;line-height:1.15
+  }
+  .deskapp .ticket .conv>.ch>.collide{
+    grid-column:1;grid-row:2;font-size:10px;line-height:1.15
+  }
+  .deskapp .ticket .conv>.ch>.m:not([data-csat]){
+    grid-column:1;grid-row:3;font-size:10px;line-height:1.2
+  }
+  .deskapp .ticket .conv>.ch>.slas{
+    grid-column:1;grid-row:4;gap:3px;margin:1px 0 0
+  }
+  .deskapp .ticket .conv>.ch>.m[data-csat]{
+    grid-column:1;grid-row:5;font-size:10px;line-height:1.2
+  }
+  .deskapp .ticket .conv>.ch .chtools{
+    grid-column:2;grid-row:1/6;
+    display:grid;
+    grid-template-columns:minmax(300px,1fr) 27px 27px 128px minmax(180px,max-content);
+    align-items:center;align-content:center;gap:4px;
+    min-width:0;margin:0
+  }
+  .deskapp .ticket .conv>.ch .chtools>.conversation-filter{
+    grid-column:1;grid-row:1;
+    display:grid;
+    grid-template-columns:minmax(100px,1fr) 90px 90px 27px;
+    align-items:center;gap:4px;width:100%;min-width:0
+  }
+  .deskapp .ticket .conv>.ch .chtools>.conversation-filter .conversation-search,
+  .deskapp .ticket .conv>.ch .chtools>.conversation-filter .conversation-date,
+  .deskapp .ticket .conv>.ch .chtools>.conversation-filter .conversation-filter-clear{
+    width:100%;min-width:0;height:27px;min-height:27px;padding:3px 6px;font-size:10px
+  }
+  .deskapp .ticket .conv>.ch .chtools>[data-refresh]{
+    grid-column:2;grid-row:1;width:27px;height:27px;min-width:27px;min-height:27px
+  }
+  .deskapp .ticket .conv>.ch .chtools>[data-timeline]{
+    grid-column:3;grid-row:1;width:27px;height:27px;min-width:27px;min-height:27px
+  }
+  .deskapp .ticket .conv>.ch .chtools>select{
+    grid-column:4;grid-row:1;width:128px;min-width:0;max-width:128px;
+    height:27px;min-height:27px;padding:3px 6px;font-size:10px
+  }
+  .deskapp .ticket .conv>.ch .chtools>.ctools{
+    grid-column:5;grid-row:1;
+    display:flex;align-items:center;justify-content:flex-end;flex-wrap:nowrap;
+    gap:5px;min-width:0;margin:0;padding:0;white-space:nowrap
+  }
+  .deskapp .ticket .conv>.ch .chtools>.ctools .btn{
+    min-height:27px;height:27px;padding:3px 7px;font-size:10px;white-space:nowrap
+  }
+  .deskapp .ticket .conv>.ch .chtools>.ctools .chk{
+    display:inline-flex;align-items:center;gap:3px;margin:0;font-size:9px;line-height:1.1
+  }
+  .deskapp .ticket .conv>.ch .chtools>.ctools .chk input{margin:0}
+}
+
+/* On narrower laptops keep the compact header but let its tools wrap naturally
+   instead of forcing a desktop-width grid or clipping the date controls. */
+@media(min-width:981px) and (max-width:1180px){
+  .deskapp .ticket .conv>.ch{padding:7px 10px 6px;gap:3px}
+  .deskapp .ticket .conv>.ch>h2{font-size:16px;line-height:1.15}
+  .deskapp .ticket .conv>.ch .chtools{gap:4px;margin-top:4px}
+  .deskapp .ticket .conv>.ch .conversation-filter{gap:4px}
+  .deskapp .ticket .conv>.ch .conversation-filter>*{height:27px;min-height:27px;padding:3px 6px}
+}
+
+/* Compact reply-mode and AI strip; preserve all actions but remove excess
+   padding and button height from the always-visible composer heading. */
+.deskapp .ticket .compose{
+  padding:4px 9px 6px
+}
+.deskapp .ticket .editor-resize-handle{
+  height:6px;min-height:6px;margin:0 0 2px
+}
+.deskapp .ticket .editor-resize-handle:before{width:24px;height:2px}
+.deskapp .ticket .compose-head{
+  align-items:center;gap:3px 7px;margin:0 0 3px;min-height:25px
+}
+.deskapp .ticket .compose-head .modes{
+  align-items:center;gap:2px;margin:0
+}
+.deskapp .ticket .compose-head .modes button{
+  min-height:25px;height:25px;padding:3px 8px;border-radius:6px;font-size:10px;line-height:1.1
+}
+.deskapp .ticket .compose-head .modes select{
+  height:25px;min-height:25px;padding:3px 6px;font-size:10px
+}
+.deskapp .ticket .compose-head .aibar{
+  align-items:center;gap:3px;margin:0;padding:0;border:0
+}
+.deskapp .ticket .compose-head .aibar .btn{
+  min-height:25px;height:25px;padding:3px 8px;font-size:10px;line-height:1.1
+}
+.deskapp .ticket .compose-head .aibar select{
+  height:25px;min-height:25px;padding:3px 6px;font-size:10px
+}
+.deskapp .ticket .compose-head .aibar .m{
+  font-size:9px;line-height:1.1
+}
+
+/* A single compact primary formatting row. Table actions are contextual and
+   should occupy no height until the insertion point is inside a table. */
+.deskapp .ticket .compose .ae-bar{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:0;
+  padding:2px 4px;min-width:0;max-width:100%;overflow:visible
+}
+.deskapp .ticket .compose .ae-primary-row{
+  display:flex;align-items:center;flex-wrap:wrap;gap:2px;min-width:0
+}
+.deskapp .ticket .compose .ae-primary-row .ed-btn{
+  min-width:26px;min-height:25px;height:25px;padding:2px 6px;
+  border-radius:5px;font-size:11px;line-height:1
+}
+.deskapp .ticket .compose .ae-primary-row [data-cmd="block"]{
+  width:108px;max-width:108px;height:25px;min-height:25px;padding:2px 5px;font-size:10px
+}
+.deskapp .ticket .compose .ae-primary-row .ae-more-toggle{
+  min-width:48px;height:25px;min-height:25px;padding:2px 7px
+}
+.deskapp .ticket .compose .ae-more-tools{
+  gap:2px;padding:2px 0 0;border-top:1px solid var(--d-line)
+}
+.deskapp .ticket .compose .ae-secondary-row{gap:2px}
+.deskapp .ticket .compose .ae-secondary-row .ed-btn{
+  min-width:25px;min-height:24px;height:24px;padding:2px 5px;font-size:10px
+}
+.deskapp .ticket .compose .ae-secondary-row select{
+  height:24px;min-height:24px;padding:2px 5px;font-size:10px
+}
+.deskapp .ticket .compose .ae-secondary-row .ae-colour{gap:2px;padding:1px 3px;font-size:10px}
+.deskapp .ticket .compose .ae-secondary-row .ae-colour input{width:19px;height:19px}
+.deskapp .ticket .compose .ae-words{font-size:9px}
+
+/* Critical: .ae-row is a flex author rule, so browsers do not apply the UA
+   [hidden] display rule on its own. Reinstate hidden explicitly until a table
+   cell is selected. */
+.deskapp .ticket .compose .ae-tools[hidden]{display:none!important}
+
+/* Smaller screens keep the same compact controls but allow all sections to
+   wrap vertically without clipping or introducing horizontal scrolling. */
+@media(max-width:980px){
+  .deskapp .ticket .compose{padding:4px 7px 6px}
+  .deskapp .ticket .compose-head{gap:3px;margin-bottom:3px}
+  .deskapp .ticket .compose-head .modes button,
+  .deskapp .ticket .compose-head .aibar .btn{min-height:25px;height:25px;padding:3px 7px}
+}
+@media(max-width:760px){
+  .deskapp .ticket .compose{padding:4px 6px 6px}
+  .deskapp .ticket .compose-head .modes{flex:1 1 100%}
+  .deskapp .ticket .compose-head .aibar{flex:1 1 100%;justify-content:flex-start}
+  .deskapp .ticket .compose .ae-bar{padding:2px}
+  .deskapp .ticket .compose .ae-primary-row .ed-btn{min-height:25px;height:25px;padding:2px 5px}
+}
