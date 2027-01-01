@@ -62,6 +62,7 @@ export async function runSentinel({ env = process.env, fetchImpl = globalThis.fe
   const base = 'https://api.github.com/repos/' + repository;
   const runData = await githubJson(fetchImpl, base + '/actions/runs?branch=' + encodeURIComponent(config.branch) + '&per_page=' + config.maxWorkflowRuns, token);
   const statusData = await githubJson(fetchImpl, base + '/commits/' + config.branch + '/status', token);
+  const pullRequestData = await githubJson(fetchImpl, base + '/pulls?state=open&per_page=25&sort=updated&direction=desc', token);
   const openIssueData = await githubJson(fetchImpl, base + '/issues?state=open&per_page=100&sort=updated&direction=desc', token);
   if (!runData || !Array.isArray(runData.workflow_runs) || !statusData || !Array.isArray(statusData.statuses) || !/^[a-f0-9]{7,64}$/i.test(String(statusData.sha || '')) || !Array.isArray(pullRequestData) || !Array.isArray(openIssueData)) {
     throw new Error('GitHub API returned an incomplete monitoring response; Sentinel stopped without creating reports.');
