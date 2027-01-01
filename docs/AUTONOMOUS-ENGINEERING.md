@@ -13,7 +13,7 @@ Sentinel 1.0 is deterministic monitoring only. It does not invoke an AI model.
 ### Schedule
 
 - GitHub Actions runs Sentinel every six hours, with a 12-hour lookback window so delayed scheduled runs are covered.
-- A manual run is available through the GitHub Actions workflow-dispatch control.
+- A manual run is available through GitHub Actions workflow dispatch and defaults to dry-run mode. Turn off the `dry_run` input only when intentionally creating public report issues.
 - Runs are limited to the repository's `main` branch.
 - The workflow has a five-minute timeout and does not install application dependencies.
 
@@ -102,4 +102,4 @@ node scripts/test-sentinel.js
 
 Tests use mocked GitHub API responses. They make no network calls, no model calls, and no database connections.
 
-The scheduled workflow can also be run manually from GitHub Actions on `main`. For a no-write dry run, set `SENTINEL_DRY_RUN=true` in a controlled manual workflow execution. Do not add external service or production credentials to the workflow.
+The scheduled workflow can also be run manually from GitHub Actions on `main`. Manual runs default to `dry_run=true`, so they create no issues unless the operator explicitly opts into report creation. Do not add external service or production credentials to the workflow.
