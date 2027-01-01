@@ -1,0 +1,45 @@
+name: EffDesk Sentinel Watchdog
+
+on:
+  schedule:
+    - cron: '47 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Check Sentinel health without creating GitHub issues
+        required: true
+        type: boolean
+        default: true
+
+# Independent workflow-level watchdog for Sentinel. It can report issues only.
+permissions:
+  actions: read
+  contents: read
+  issues: write
+
+concurrency:
+  group: effdesk-sentinel-watchdog-main
+  cancel-in-progress: false
+
+jobs:
+  watchdog:
+    if: github.ref == 'refs/heads/main'
+    name: Sentinel schedule watchdog
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      GITHUB_TOKEN: \${{ github.token }}
+      GITHUB_REPOSITORY: \${{ github.repository }}
+      GITHUB_REF_NAME: \${{ github.ref_name }}
+      SENTINEL_WATCHDOG_DRY_RUN: \${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check scheduled Sentinel execution
+        run: node scripts/run-sentinel-watchdog.js
