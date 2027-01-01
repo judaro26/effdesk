@@ -217,6 +217,7 @@ const incompleteCoverage = await runSentinel({
   fetchImpl: async (url) => {
     if (url.includes('/actions/runs?')) return response({ total_count: 200, workflow_runs: oldBurst });
     if (url.includes('/commits/main/status')) return response({ sha: 'a'.repeat(40), statuses: [] });
+    if (url.includes('/pulls?state=open')) return response([]);
     if (url.includes('/issues?state=open')) return response([]);
     throw new Error('Unexpected incomplete-coverage API request.');
   },
