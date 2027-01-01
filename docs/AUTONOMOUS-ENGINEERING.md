@@ -1,0 +1,105 @@
+# EffDesk Autonomous Engineering
+
+## Purpose
+
+EffDesk Autonomous Engineering is an internal, staged system for detecting platform regressions, investigating evidence, proposing code changes, and validating fixes. Its long-term goal is to reduce the manual work required to maintain and improve EffDesk without granting an AI agent unrestricted production access.
+
+This program is separate from customer-facing EffDesk Intelligence.
+
+## Current release: Sentinel 1.0
+
+Sentinel 1.0 is deterministic monitoring only. It does not invoke an AI model.
+
+### Schedule
+
+- GitHub Actions runs Sentinel every six hours, with a 12-hour lookback window so delayed scheduled runs are covered.
+- A manual run is available through the GitHub Actions workflow-dispatch control.
+- Runs are limited to the repository's `main` branch.
+- The workflow has a five-minute timeout and does not install application dependencies.
+
+### Signal source in version 1
+
+Sentinel reads only the GitHub Actions workflow-runs API for `main`. It considers completed runs with these conclusions:
+
+- `failure`
+- `timed_out`
+- `startup_failure`
+- `action_required`
+
+Cancelled, skipped, successful, in-progress, stale-window, non-main-branch, and Sentinel's own runs are ignored.
+
+For each finding it records only workflow ID/name, run ID/URL, event, conclusion, completion time, branch, and commit SHA. It does not download workflow logs, inspect repository diffs, or read application code.
+
+### Deduplication and reporting
+
+A failure fingerprint is SHA-256 of the Sentinel version, workflow ID, commit SHA, and failure conclusion. An existing open issue containing that fingerprint suppresses another issue for the same failure.
+
+A run creates at most three new GitHub issues. Additional findings are reported as deferred in the runner output and remain eligible for a later scheduled scan while within the lookback window.
+
+Issue reports contain only public GitHub Actions metadata and a recommended human investigation checklist. They do not claim an AI diagnosis or root cause.
+
+### Permissions and safety
+
+The workflow has exactly these GitHub token permissions:
+
+- `actions: read`
+- `contents: read` (checkout only)
+- `issues: write` (deduplicated incident reports)
+
+The workflow has no pull-request write, commit, contents-write, deployment, environment, package, or secret-read permissions. It cannot modify code, close issues, merge PRs, create deployments, or run migrations.
+
+Additional hard limits are enforced in code:
+
+- Monitoring branch is fixed to `main`.
+- Lookback is bounded to 6–72 hours.
+- New issue creation is bounded to 1–10 per run (default 3).
+- API responses are size-limited and redirects are rejected.
+- Only canonical `github.com/judaro26/effdesk/actions/runs/<id>` links are accepted.
+- Dry-run mode is available for tests and manual verification.
+- AI inference is hard-disabled in this version.
+
+The repository is public. Sentinel issues and their linked workflow metadata are therefore public too. The issue body intentionally avoids log excerpts, customer information, tenant identifiers, secrets, and production data.
+
+## Current scope and limitations
+
+Sentinel 1.0 monitors GitHub Actions failures only. It does **not** currently query Netlify deploy logs, production application logs, Axiom, Grafana Cloud, Neon, customer tenants, or the production database.
+
+EffDesk already has structured, redacted application logging in `src/log.js` and aggregate Grafana OTLP export in `src/grafana-otlp.js`. Those are future signal sources, not part of this first monitor. A future adapter must use a dedicated read-only credential, strictly bounded aggregate queries, redaction, and explicit permission review. Do not add the production database URL or backup credentials to Sentinel.
+
+The current monitor creates a report issue, not a code fix. Every diagnosis, change, PR merge, and deployment remains a human-controlled step.
+
+## Next gated capabilities
+
+| Stage | Capability | Required gate |
+|---|---|---|
+| 1 | GitHub Actions Sentinel | Included in this release; deterministic only |
+| 2 | Netlify deployment and sanitized application-health signals | Dedicated read-only credentials and a reviewed privacy contract |
+| 3 | AI incident investigation | Approved provider, strict data minimization, budget cap, no raw customer data |
+| 4 | Feature/bug implementation | Explicit task approval, isolated branch/workspace, bounded file scope |
+| 5 | Independent quality validation | Existing security suite, regression tests, preview checks, evidence report |
+| 6 | Human-reviewed PR delivery | Agent may open a PR; owner reviews and merges |
+| 7 | Carefully approved remediation | Separate runbooks, reversible actions, audit and rollback controls |
+
+No later stage is activated by a successful Sentinel run. Each stage requires its own reviewed implementation and permissions.
+
+## Cost controls for future AI stages
+
+- Do not invoke AI when there is no new actionable finding.
+- Deduplicate incidents before inference.
+- Batch related failures into one investigation.
+- Enforce per-run, daily, and monthly spending ceilings.
+- Limit automated repair attempts and stop after repeated failures.
+- Prefer deterministic tests and static analysis for routine checks.
+- Keep AI provider credentials out of application runtime and production deployments.
+
+## Testing
+
+Run the deterministic monitor tests:
+
+```sh
+node scripts/test-sentinel.js
+```
+
+Tests use mocked GitHub API responses. They make no network calls, no model calls, and no database connections.
+
+The scheduled workflow can also be run manually from GitHub Actions on `main`. For a no-write dry run, set `SENTINEL_DRY_RUN=true` in a controlled manual workflow execution. Do not add external service or production credentials to the workflow.
