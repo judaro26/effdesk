@@ -771,3 +771,16 @@
   .deskapp .ticket .compose .cbar .split{flex:1 1 100%}
   .deskapp .ticket .compose .cbar .split>*{flex:1 1 auto}
 }
+
+
+/* The DOM starts with ticket properties; on phones the conversation must be
+   promoted ahead of those properties regardless of the classic-theme selector
+   specificity in the earlier refresh layer. */
+@media(max-width:760px){
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .ticket>.conv,
+  .deskapp .ticket>.conv{order:0;min-height:0}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .ticket>.props,
+  .deskapp .ticket>.props{order:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr))}
+  :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .ticket>.info,
+  .deskapp .ticket>.info{order:2;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+}
