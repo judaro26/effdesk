@@ -36,6 +36,20 @@ moreButton.click();
 check('the More menu can be collapsed again',
   moreButton.getAttribute('aria-expanded') === 'false' && morePanel.hasAttribute('hidden'));
 const selection = window.getSelection();
+const sampleTable = document.createElement('table');
+const sampleRow = document.createElement('tr');
+const sampleCell = document.createElement('td');
+sampleCell.textContent = 'cell';
+sampleRow.appendChild(sampleCell); sampleTable.appendChild(sampleRow); area.replaceChildren(sampleTable);
+area.focus();
+const cellRange = document.createRange(); cellRange.selectNodeContents(sampleCell); cellRange.collapse(false);
+selection.removeAllRanges(); selection.addRange(cellRange);
+area.dispatchEvent(new window.Event('keyup', { bubbles: true }));
+check('table editing controls appear when the caret enters a table cell',
+  !tableTools.hasAttribute('hidden'));
+editor.setHtml('');
+check('table editing controls hide again after leaving the table',
+  tableTools.hasAttribute('hidden'));
 
 function reset() {
   editor.setHtml('');
