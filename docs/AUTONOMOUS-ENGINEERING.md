@@ -19,16 +19,16 @@ Sentinel is deterministic monitoring only. It does not invoke an AI model.
 
 ### Signal sources
 
-Sentinel reads GitHub Actions workflow-run metadata for `main` and GitHub commit-status metadata for the current `main` commit. It considers completed workflow runs with these conclusions:
+Sentinel reads GitHub Actions workflow-run metadata for `main`, GitHub commit-status metadata for the current `main` commit, and commit-status metadata for up to 25 most recently updated open pull requests. It considers completed workflow runs with these conclusions:
 
 - `failure`
 - `timed_out`
 - `startup_failure`
 - `action_required`
 
-Cancelled, skipped, successful, in-progress, stale-window, non-main-branch, and Sentinel's own runs are ignored. For deployment health, it considers only failed/error commit statuses whose context begins with `netlify/`, whose target is a canonical Netlify deployment-details URL, and whose timestamp is inside the lookback window. Query strings and fragments are removed from deployment links.
+Cancelled, skipped, successful, in-progress, stale-window, non-main-branch, and Sentinel's own runs are ignored. For deployment health, it considers only failed/error commit statuses whose context begins with `netlify/`, whose target is a canonical Netlify deployment-details URL, and whose timestamp is inside the lookback window. It checks the main commit and the head commits of up to 25 open pull requests. Query strings and fragments are removed from deployment links.
 
-Workflow findings contain only workflow ID/name, run ID/URL, event, conclusion, completion time, branch, and commit SHA. Deployment findings contain only the Netlify status context, state, timestamp, current main commit SHA, and a validated deployment-details URL. It does not download workflow logs or deploy logs, inspect repository diffs, read build artifacts, or access Netlify environment variables.
+Workflow findings contain only workflow ID/name, run ID/URL, event, conclusion, completion time, branch, and commit SHA. Deployment findings contain only the Netlify status context, state, timestamp, commit SHA, optional open pull-request number, and a validated deployment-details URL. It does not download workflow logs or deploy logs, inspect repository diffs, read build artifacts, or access Netlify environment variables.
 
 ### Deduplication and reporting
 
@@ -63,7 +63,7 @@ The repository is public. Sentinel issues and their linked workflow metadata are
 
 ## Current scope and limitations
 
-This release monitors GitHub Actions failures and Netlify deployment statuses exposed through GitHub commit statuses. It does **not** query Netlify deploy logs or APIs, production application logs, Axiom, Grafana Cloud, Neon, customer tenants, or the production database.
+This release monitors GitHub Actions failures and Netlify deployment statuses exposed through GitHub commit statuses on `main` and up to 25 recently updated open pull requests. It does **not** query Netlify deploy logs or APIs, production application logs, Axiom, Grafana Cloud, Neon, customer tenants, or the production database.
 
 EffDesk already has structured, redacted application logging in `src/log.js` and aggregate Grafana OTLP export in `src/grafana-otlp.js`. Those are future signal sources, not part of this first monitor. A future adapter must use a dedicated read-only credential, strictly bounded aggregate queries, redaction, and explicit permission review. Do not add the production database URL or backup credentials to Sentinel.
 
