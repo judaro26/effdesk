@@ -44,7 +44,7 @@ check('reply modes and AI drafting actions share one compact composer heading',
 
 check('conversation summarize and print options are nested in the header toolbar',
   desk.includes('hdrTools.appendChild(tools)') &&
-  !desk.includes("el('div', { class: 'ch' }, hdrTools") || !desk.includes('        tools,\n        permanentNotice'));
+  !desk.includes('        tools,\n        permanentNotice'));
 
 check('the formatting ribbon exposes common tools and keeps specialist controls in a collapsed More panel',
   readFileSync(new URL('../public/js/article-editor.js', import.meta.url), 'utf8').includes("class: 'ae-primary-row'") &&
