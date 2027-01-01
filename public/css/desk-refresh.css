@@ -1271,3 +1271,78 @@
   .deskapp .ticket .compose .ae-bar{padding:2px}
   .deskapp .ticket .compose .ae-primary-row .ed-btn{min-height:25px;height:25px;padding:2px 5px}
 }
+
+
+/* Agent readability pass: compact the global navigation band and inbound
+   requester bubbles without shrinking agent replies or changing message HTML. */
+@media(min-width:1001px){
+  .deskapp .top{
+    height:56px;min-height:56px;max-height:56px;
+    align-items:center;gap:8px;padding:4px 14px
+  }
+  .deskapp .top .tabs{
+    align-self:stretch;align-items:center;gap:3px
+  }
+  .deskapp .top .tab,
+  .deskapp .top .tab[aria-selected=true]{
+    min-height:36px;height:36px;padding:6px 10px;font-size:12px
+  }
+  .deskapp .top .tab.has-x>button{padding:6px 3px 6px 10px;max-width:160px}
+  .deskapp .top .tab.has-x>.x{padding:6px 8px 6px 3px}
+  .deskapp .top #q{
+    height:34px;min-height:34px;margin:0 1px 0 0;padding-block:0
+  }
+  .deskapp .top #newbtn{height:34px;min-height:34px;padding-inline:13px;margin:0}
+  .deskapp .top #orgsel,
+  .deskapp .top .usermenu{margin:0}
+  .deskapp .top #orgsel select{height:34px;min-height:34px;padding-block:4px}
+  .deskapp .top .who{height:34px;min-height:34px;padding-block:3px}
+  .deskapp .top .who .av{width:25px;height:25px}
+}
+
+/* Reduce the inbound card footprint so more of the conversation is visible
+   at once. Leave agent replies and internal notes at their existing scale. */
+.deskapp .ticket .msg-row.in .msg-b.requester{
+  max-width:min(760px,84%);
+  padding:9px 12px;
+  border-radius:12px;
+  line-height:1.5
+}
+.deskapp .ticket .msg-row.in .msg-b.requester .mh{
+  gap:3px 6px;margin-bottom:5px;font-size:10px;line-height:1.25
+}
+.deskapp .ticket .msg-row.in .msg-b.requester .mt{
+  font-size:12px;line-height:1.5
+}
+.deskapp .ticket .msg-row.in .msg-b.requester .email-html{
+  font-size:12px!important;line-height:1.48!important
+}
+.deskapp .ticket .msg-row.in .msg-b.requester .email-html p{
+  margin-top:.42em!important;margin-bottom:.42em!important
+}
+.deskapp .ticket .msg-row.in .msg-b.requester .email-html h1{
+  font-size:22px!important;line-height:1.18!important;
+  margin:.45em 0!important
+}
+.deskapp .ticket .msg-row.in .msg-b.requester .email-html h2{
+  font-size:18px!important;line-height:1.22!important;
+  margin:.45em 0!important
+}
+.deskapp .ticket .msg-row.in .msg-b.requester .email-html h3{
+  font-size:15px!important;line-height:1.25!important;
+  margin:.4em 0!important
+}
+.deskapp .ticket .msg-row.in .msg-b.requester .email-html ul,
+.deskapp .ticket .msg-row.in .msg-b.requester .email-html ol{
+  margin-block:.4em!important;padding-left:1.35em
+}
+.deskapp .ticket .msg-row.in .msg-b.requester .email-html td,
+.deskapp .ticket .msg-row.in .msg-b.requester .email-html th{
+  padding:6px 8px!important
+}
+@media(max-width:760px){
+  .deskapp .ticket .msg-row.in .msg-b.requester{
+    max-width:100%;padding:8px 10px
+  }
+  .deskapp .ticket .msg-row.in .msg-b.requester .email-html h1{font-size:20px!important}
+}
