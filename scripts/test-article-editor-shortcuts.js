@@ -17,6 +17,9 @@ const editor = window.EffArticleEditor.create(document, {
 });
 document.querySelector('main').appendChild(editor.el);
 const area = editor.area;
+const tableTools = editor.el.querySelector('[data-table-tools]');
+check('table-only formatting controls start hidden when the caret is outside a table',
+  !!tableTools && tableTools.hasAttribute('hidden'));
 const moreButton = editor.el.querySelector('[data-cmd="more-tools"]');
 const morePanel = editor.el.querySelector('.ae-more-tools');
 check('the primary formatting ribbon keeps common actions visible and advanced tools collapsed by default',
