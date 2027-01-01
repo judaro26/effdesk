@@ -83,6 +83,19 @@ Accepted signal types are GitHub Actions workflow failures, canonical Netlify de
 
 This milestone does not call a model, construct a provider request, persist an investigation, create a PR, or perform remediation. Each packet explicitly records inference disabled, no customer data, no production/database access, no actions taken, and human approval required. The test suite covers signal validation, deduplication, type grouping, bounded output, and unsafe URL rejection.
 
+### Sentinel Investigator deterministic diagnosis
+
+The next milestone adds a deterministic correlation and hypothesis layer over the sanitized evidence packets. Workflow and Netlify deployment signals are grouped only when they share a validated commit SHA; application liveness signals remain separate because the current evidence does not provide a reliable commit association. Each incident includes stable identifiers and references back to packet/evidence indexes.
+
+Hypotheses are deliberately cautious:
+- A workflow and deployment failure on the same commit produces a moderate-confidence shared-change/build-pipeline hypothesis, not a confirmed root cause.
+- Workflow-only or deployment-only incidents produce low-confidence hypotheses with explicit alternative explanations.
+- Liveness failures produce a low-confidence process-availability hypothesis and explicitly do not imply database or tenant health.
+
+Every hypothesis lists the missing evidence needed to assess it, such as failing job/step details, test output, deployment logs, and comparison with a successful run. The diagnosis summary exposes counts only to Sentinel's runner output; it does not create additional public issues or expose evidence contents in logs.
+
+The diagnosis engine is deterministic and metadata-only. It does not call a model, retrieve logs, inspect source diffs, access customer or tenant data, persist investigation records, or perform remediation. It explicitly marks root cause unconfirmed, inference disabled, and human approval required.
+
 ## Next gated capabilities
 
 | Stage | Capability | Required gate |
@@ -114,6 +127,7 @@ Run the deterministic monitor tests:
 ```sh
 node scripts/test-sentinel.js
 node scripts/test-sentinel-investigator.js
+node scripts/test-sentinel-investigator-diagnosis.js
 ```
 
 Tests use mocked GitHub API responses. They make no network calls, no model calls, and no database connections.
