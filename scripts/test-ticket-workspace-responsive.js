@@ -15,6 +15,29 @@ check('the final desk refresh stylesheet loads after the layout polish styleshee
 check('ticket side columns use narrower desktop widths and leave the center flexible',
   refresh.includes('grid-template-columns:minmax(220px,252px) minmax(0,1fr) minmax(220px,260px)'));
 
+check('the final agent-focus layer narrows both side panels to maximize the conversation',
+  refresh.includes('grid-template-columns:minmax(204px,216px) minmax(0,1fr) minmax(208px,224px)'));
+
+check('the outer desk, ticket columns and message thread do not reserve artificial scrollbar gutters',
+  refresh.includes('.deskapp main#main{scrollbar-gutter:auto}') &&
+  refresh.includes('.deskapp .ticket .col,') &&
+  refresh.includes('.deskapp .ticket .thread{scrollbar-gutter:auto}'));
+
+check('wide desktop header uses a dedicated toolbar grid instead of absolute positioning',
+  refresh.includes('@media(min-width:1501px)') &&
+  refresh.includes('grid-template-columns:minmax(200px,.75fr) minmax(650px,1.6fr)') &&
+  refresh.includes('position:static!important;grid-column:2'));
+
+check('the conversation messages use more width with tighter spacing',
+  refresh.includes('padding:14px clamp(14px,1.4vw,22px)') &&
+  refresh.includes('max-width:min(920px,90%)'));
+
+check('the article editor toolbar wraps without creating a horizontal overflow strip',
+  refresh.includes('.deskapp .ticket .compose .ae-bar{') &&
+  refresh.includes('display:grid;grid-template-columns:minmax(0,1fr);gap:3px;') &&
+  refresh.includes('.deskapp .ticket .compose .ae-row{') &&
+  refresh.includes('flex-wrap:wrap'));
+
 check('ticket columns no longer reserve stable empty scrollbar gutters',
   refresh.includes('.deskapp .ticket .col{scrollbar-gutter:auto}'));
 
@@ -52,7 +75,7 @@ check('reply tabs, AI controls, action buttons and editor rows can wrap',
 
 check('ticket layout cache keys were bumped so clients receive the corrected CSS',
   html.includes('desk-polish.css?v=ticket-workspace-density-20261231') &&
-  html.includes('desk-refresh.css?v=ticket-workspace-responsive-20261231') &&
+  html.includes('desk-refresh.css?v=agent-workspace-focus-safari-20270101') &&
   !html.includes('desk-refresh.css?v=reports-analytics-refresh-20261203'));
 
 done();
