@@ -3,6 +3,7 @@
 import { pathToFileURL } from 'node:url';
 import { getSentinelConfig, buildSentinelReport, createSentinelIssue } from '../src/sentinel.js';
 import { buildNetlifyDeploymentFindings, buildNetlifyPullRequestFindings, createNetlifyDeploymentIssue } from '../src/sentinel-deployments.js';
+import { probeApplicationHealth, createApplicationHealthIssue } from '../src/sentinel-health.js';
 
 const MAX_RESPONSE_BYTES = 2_000_000;
 const API_VERSION = '2022-11-28';
@@ -83,6 +84,10 @@ export async function runSentinel({ env = process.env, fetchImpl = globalThis.fe
   const pullRequestDeploymentReport = buildNetlifyPullRequestFindings(pullRequests, prStatusResults, {
     now, lookbackHours: config.lookbackHours, openIssues: issues, maxPullRequests: 25
   });
+  const applicationHealth = await probeApplicationHealth({ fetchImpl });
+  const healthFingerprint = applicationHealth.finding?.fingerprint;
+  const healthDuplicate = !!healthFingerprint && issues.some(issue => typeof issue?.body === 'string' && issue.body.includes('<!-- effdesk-sentinel-health:' + healthFingerprint + ' -->'));
+  const healthSelected = applicationHealth.finding && !healthDuplicate ? [applicationHealth.finding] : [];
   const report = buildSentinelReport({
     runs, openIssues: issues, now, lookbackHours: config.lookbackHours,
     maxNewIssues: config.maxNewIssues, branch: config.branch
@@ -91,7 +96,8 @@ export async function runSentinel({ env = process.env, fetchImpl = globalThis.fe
   const pending = [
     ...report.selected.map(finding => ({ finding, build: createSentinelIssue, kind: 'workflow' })),
     ...deploymentReport.selected.map(finding => ({ finding, build: createNetlifyDeploymentIssue, kind: 'netlify' })),
-    ...pullRequestDeploymentReport.selected.map(finding => ({ finding, build: createNetlifyDeploymentIssue, kind: 'netlify_pr_preview' }))
+    ...pullRequestDeploymentReport.selected.map(finding => ({ finding, build: createNetlifyDeploymentIssue, kind: 'netlify_pr_preview' })),
+    ...healthSelected.map(finding => ({ finding, build: createApplicationHealthIssue, kind: 'application_health' }))
   ].slice(0, config.maxNewIssues);
   for (const item of pending) {
     const finding = item.finding;
@@ -127,7 +133,8 @@ export async function runSentinel({ env = process.env, fetchImpl = globalThis.fe
     pullRequestsScanned: pullRequestDeploymentReport.pullRequestsScanned,
     pullRequestDeploymentFailureCount: pullRequestDeploymentReport.findings.length,
     pullRequestDeploymentNewFindingCount: pullRequestDeploymentReport.selected.length,
-    deferredCount: Math.max(0, report.newFindingCount + deploymentReport.selected.length - pending.length),
+    applicationHealth: { ok: applicationHealth.ok, status: applicationHealth.status, latencyMs: applicationHealth.latencyMs, failureCount: applicationHealth.finding ? 1 : 0, duplicateCount: healthDuplicate ? 1 : 0, newFindingCount: healthSelected.length },
+    deferredCount: Math.max(0, report.newFindingCount + deploymentReport.selected.length + healthSelected.length - pending.length),
     created
   };
 }
