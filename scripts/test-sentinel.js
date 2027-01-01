@@ -145,7 +145,9 @@ const recentBurst = Array.from({ length: 100 }, (_, index) => baseRun({
   id: 20000 + index,
   workflow_id: 700 + index,
   head_sha: (index + 1).toString(16).padStart(40, '0'),
-  created_at: index === 99 ? '2026-12-31T22:50:00.000Z' : '2027-01-01T09:50:00.000Z',\n  run_started_at: index === 99 ? '2026-12-31T22:51:00.000Z' : '2027-01-01T09:51:00.000Z',\n  updated_at: index === 99 ? '2026-12-31T23:00:00.000Z' : '2027-01-01T10:00:00.000Z'
+  created_at: index === 99 ? '2026-12-31T22:50:00.000Z' : '2027-01-01T09:50:00.000Z',
+  run_started_at: index === 99 ? '2026-12-31T22:51:00.000Z' : '2027-01-01T09:51:00.000Z',
+  updated_at: index === 99 ? '2026-12-31T23:00:00.000Z' : '2027-01-01T10:00:00.000Z'
 }));
 const coverageResult = await runSentinel({
   env,
