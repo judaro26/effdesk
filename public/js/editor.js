@@ -122,12 +122,21 @@
       } else F().toDom(doc, t || '', box);
       var frag = doc.createDocumentFragment(); while (box.firstChild) frag.appendChild(box.firstChild); insertNodes(frag);
     });
-    // typing three backticks at the start of a line starts a code block
-    area.addEventListener('input', function (e) {
-      if (e.inputType !== 'insertText' || e.data !== '`') return;
-      var b = lineBlock(); if (!b || b.tagName === 'LI' || b.tagName === 'PRE') return;
-      if (b.textContent.replace(/ |​/g, ' ').trim() !== '```') return;
-      var pre = el('pre'), cd = el('code'); cd.appendChild(doc.createTextNode('​')); pre.appendChild(cd); b.parentNode.replaceChild(pre, b); place(cd); sync();
+    // Convert Markdown block markers as soon as the final character is typed.
+    // Do not depend on InputEvent.inputType/data: browsers and IME paths vary.
+    area.addEventListener('input', function () {
+      var b = curBlock(); if (!b || b === area || b.tagName === 'LI' || b.tagName === 'PRE') return;
+      var marker = b.textContent.replace(/ |​/g, ' ').trim();
+      if (marker === '```') {
+        var pre = el('pre'), cd = el('code');
+        cd.appendChild(doc.createTextNode('​')); pre.appendChild(cd);
+        b.parentNode.replaceChild(pre, b); place(cd); sync(); return;
+      }
+      if (/^(---+|___+|\*\*\*+)$/.test(marker)) {
+        var hr = el('hr'), p = el('p'); p.appendChild(el('br'));
+        b.parentNode.replaceChild(hr, b); hr.parentNode.insertBefore(p, hr.nextSibling);
+        place(p); sync();
+      }
     });
     area.addEventListener('input', sync);
     area.addEventListener('blur', sync);
