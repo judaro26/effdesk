@@ -36,7 +36,7 @@ A workflow failure fingerprint is SHA-256 of the Sentinel version, workflow ID, 
 
 A run creates at most three new GitHub issues. Additional findings are reported as deferred in the runner output and remain eligible for a later scheduled scan while within the lookback window.
 
-Issue reports contain only public GitHub Actions metadata and a recommended human investigation checklist. They do not claim an AI diagnosis or root cause.
+Issue reports contain only public GitHub Actions or validated Netlify deployment-status metadata and a recommended human investigation checklist. They do not claim an AI diagnosis or root cause.
 
 ### Permissions and safety
 
