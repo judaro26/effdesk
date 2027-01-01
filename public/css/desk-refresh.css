@@ -784,3 +784,157 @@
   :is(html:not([data-theme]),html[data-theme="classic"]) .deskapp .ticket>.info,
   .deskapp .ticket>.info{order:2;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
 }
+
+
+/* Agent-first ticket workspace: favor the conversation and writing surface,
+   remove artificial scrollbar gutters, and keep every header/editor control
+   in normal flow at the width where it can no longer sit safely beside text. */
+.deskapp main#main{scrollbar-gutter:auto}
+.deskapp .ticket{
+  grid-template-columns:minmax(204px,216px) minmax(0,1fr) minmax(208px,224px);
+  column-gap:0
+}
+.deskapp .ticket .col,
+.deskapp .ticket .thread{scrollbar-gutter:auto}
+.deskapp .ticket>.props,
+.deskapp .ticket>.info{min-width:0;padding:12px 10px}
+.deskapp .ticket .prop{margin-bottom:12px}
+.deskapp .ticket .prop .pl{margin-bottom:4px}
+.deskapp .ticket .conv>.ch{padding:12px 16px 10px}
+.deskapp .ticket .thread{
+  padding:14px clamp(14px,1.4vw,22px);
+  gap:12px
+}
+.deskapp .ticket .msg-b{
+  max-width:min(920px,90%);
+  padding:11px 14px
+}
+.deskapp .ticket .compose{padding:10px 14px 12px}
+.deskapp .ticket .compose .modes{gap:5px;margin-bottom:6px}
+.deskapp .ticket .compose .aibar{gap:7px;padding:5px 0;margin-bottom:5px}
+.deskapp .ticket .compose .aibar .m{font-size:11px;line-height:1.4}
+.deskapp .ticket .compose .ae-area{padding:12px 15px;line-height:1.55}
+.deskapp .ticket .compose .ae-bar{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:3px;
+  min-width:0;max-width:100%;overflow:visible
+}
+.deskapp .ticket .compose .ae-row{
+  display:flex;align-items:center;flex-wrap:wrap;gap:4px;
+  min-width:0;max-width:100%;overflow:visible
+}
+.deskapp .ticket .compose .ae-row>*{flex:0 1 auto;min-width:0;max-width:100%}
+.deskapp .ticket .compose .ae-row .ed-btn{min-width:30px;min-height:32px;padding:5px 8px}
+.deskapp .ticket .compose .cbar{gap:7px;margin-top:7px}
+.deskapp .ticket .compose .cbar .hint{font-size:11px}
+.deskapp .ticket .ctools{
+  display:flex;align-items:center;flex-wrap:wrap;gap:7px;
+  padding:5px 14px;min-width:0
+}
+.deskapp .ticket .ctools>*{min-width:0;max-width:100%}
+
+/* Wide desktop: keep the subject/context on the left and the conversation
+   filters/actions in a dedicated grid on the right; no absolute positioning. */
+@media(min-width:1501px){
+  .deskapp .ticket .conv>.ch{
+    display:grid;
+    grid-template-columns:minmax(200px,.75fr) minmax(650px,1.6fr);
+    align-items:center;gap:3px 16px
+  }
+  .deskapp .ticket .conv>.ch>h2{grid-column:1;grid-row:1}
+  .deskapp .ticket .conv>.ch>.collide{grid-column:1;grid-row:2}
+  .deskapp .ticket .conv>.ch>.m:not([data-csat]){grid-column:1;grid-row:3}
+  .deskapp .ticket .conv>.ch>.slas{grid-column:1;grid-row:4}
+  .deskapp .ticket .conv>.ch>.m[data-csat]{grid-column:1;grid-row:5}
+  .deskapp .ticket .conv>.ch>.chtools{
+    position:static!important;grid-column:2;grid-row:1/6;
+    display:grid;grid-template-columns:minmax(0,1fr) 34px 34px minmax(150px,180px);
+    align-items:center;gap:6px;width:100%;min-width:0;margin:0
+  }
+  .deskapp .ticket .conv>.ch .conversation-filter{
+    display:grid;grid-template-columns:minmax(140px,1fr) 108px 108px 32px;
+    align-items:center;gap:6px;width:100%;min-width:0
+  }
+  .deskapp .ticket .conv>.ch .conversation-filter>*{min-width:0;max-width:100%;width:100%}
+}
+
+/* At narrower desktop widths the header becomes two clean rows, not an
+   absolutely-positioned toolbar competing with the ticket title. */
+@media(max-width:1500px){
+  .deskapp .ticket .conv>.ch{
+    display:flex;flex-direction:column;align-items:stretch;gap:4px
+  }
+  .deskapp .ticket .conv>.ch>h2{order:1}
+  .deskapp .ticket .conv>.ch>.collide{order:2}
+  .deskapp .ticket .conv>.ch>.m:not([data-csat]){order:3}
+  .deskapp .ticket .conv>.ch>.slas{order:4}
+  .deskapp .ticket .conv>.ch>.m[data-csat]{order:5}
+  .deskapp .ticket .conv>.ch>.chtools{
+    position:static!important;order:6;display:flex;align-items:center;
+    flex-wrap:wrap;gap:6px;width:100%;min-width:0;margin:7px 0 0
+  }
+  .deskapp .ticket .conv>.ch .conversation-filter{
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(104px,120px) minmax(104px,120px) 34px;
+    flex:1 1 100%;width:100%;min-width:0;gap:6px
+  }
+  .deskapp .ticket .conv>.ch .conversation-filter>*{min-width:0;max-width:100%;width:100%}
+  .deskapp .ticket .conv>.ch .conversation-filter-clear{height:34px;min-width:34px}
+  .deskapp .ticket .conv>.ch .chtools>.ib{width:34px;height:34px;min-width:34px;flex:0 0 34px}
+  .deskapp .ticket .conv>.ch .chtools>select{flex:0 1 180px;min-width:145px;max-width:100%}
+}
+
+/* Move requester context below the two working columns before either rail
+   squeezes the actual conversation or its composer. */
+@media(max-width:1240px){
+  .deskapp .ticket{grid-template-columns:minmax(196px,216px) minmax(0,1fr)}
+  .deskapp .ticket>.info{
+    grid-column:1/-1;display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));
+    align-content:start;gap:9px;max-height:none;overflow:visible!important;
+    padding:12px 10px;border-left:0;border-top:1px solid var(--d-line)
+  }
+  .deskapp .ticket>.info>h3{grid-column:1/-1}
+}
+@media(max-width:900px){
+  .deskapp .ticket{grid-template-columns:minmax(184px,200px) minmax(0,1fr)}
+  .deskapp .ticket>.props{padding:12px 9px}
+}
+@media(max-width:760px){
+  .deskapp .ticket{
+    display:flex;flex-direction:column;width:100%;height:auto;min-height:0;overflow:visible
+  }
+  .deskapp .ticket>.conv{order:0;display:flex;flex-direction:column;width:100%;min-width:0;min-height:0;overflow:visible!important}
+  .deskapp .ticket>.props{
+    order:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));
+    align-content:start;gap:8px;width:100%;padding:11px 9px;
+    overflow:visible!important;border:0;border-bottom:1px solid var(--d-line)
+  }
+  .deskapp .ticket>.info{
+    order:2;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));
+    align-content:start;gap:8px;width:100%;padding:11px 9px;
+    overflow:visible!important;border:0;border-top:1px solid var(--d-line)
+  }
+  .deskapp .ticket .col{max-height:none;overflow:visible!important;scrollbar-gutter:auto}
+  .deskapp .ticket .conv>.ch{padding:11px 10px}
+  .deskapp .ticket .conv .thread{
+    width:100%;min-width:0;max-height:none;overflow:visible!important;
+    padding:12px 9px;gap:10px;scrollbar-gutter:auto
+  }
+  .deskapp .ticket .conv .compose{position:relative;bottom:auto;width:100%;padding:9px}
+  .deskapp .ticket .conv>.ch .conversation-filter{
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr) 34px
+  }
+  .deskapp .ticket .conv>.ch .conversation-search{grid-column:1/-1}
+  .deskapp .ticket .conv>.ch .conversation-date{width:100%;min-width:0}
+  .deskapp .ticket .compose .modes{overflow:visible;white-space:normal;flex-wrap:wrap}
+  .deskapp .ticket .compose .modes select,
+  .deskapp .ticket .compose .aibar select{flex:1 1 140px;width:auto;min-width:0}
+  .deskapp .ticket .compose .aibar .m{flex:1 1 100%}
+  .deskapp .ticket .compose .cbar .hint{flex:1 1 100%;margin-left:0}
+  .deskapp .ticket .compose .cbar .split{flex:1 1 100%}
+  .deskapp .ticket .compose .cbar .split>*{flex:1 1 auto}
+  .deskapp .ticket .compose .ae-row{flex-wrap:wrap;overflow:visible}
+}
+@media(max-width:420px){
+  .deskapp .ticket .msg-b{max-width:calc(100vw - 74px)}
+  .deskapp .ticket .props,.deskapp .ticket .info{padding:10px 8px}
+}

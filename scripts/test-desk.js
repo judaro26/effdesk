@@ -148,14 +148,17 @@ check('a message shows its files as download links for this organization', $$('.
 { const from = $('input[aria-label="Messages from date"]'); from.value = '2026-11-02'; from.dispatchEvent(new w.Event('change', { bubbles: true })); check('conversation date filter hides messages before the selected start date', $$('.msg-b').length === 0 && !!$('.conversation-empty')); from.value = ''; from.dispatchEvent(new w.Event('change', { bubbles: true })); await tick(); }
 { $('[data-timeline]').click(); check('ticket history includes the first agent-opened event', !!$('[data-event="viewed"]') && /Opened ticket/.test($('[data-event="viewed"]').textContent)); }
 check('the reply editor enables browser spell-checking for agent replies and notes', $('.ed-area').getAttribute('spellcheck') === 'true');
-check('the reply editor can fully collapse to zero pixels using its accessible resize handle', $('.editor-resize-handle').getAttribute('aria-valuemin') === '0' && $('.ed-area').style.height === '160px');
- check('the resize handle sits at the top of the composer above the reply mode tabs', $('.editor-resize-handle').parentNode === $('.compose') && $('.editor-resize-handle').nextElementSibling === $('.modes'));
+const initialReplyEditorHeight = parseInt($('.ed-area').style.height, 10);
+check('the reply editor starts with a larger viewport-adaptive height and exposes a zero minimum',
+  $('.editor-resize-handle').getAttribute('aria-valuemin') === '0' && initialReplyEditorHeight >= 180 && initialReplyEditorHeight <= 260);
+check('the resize handle sits at the top of the composer above the reply mode tabs', $('.editor-resize-handle').parentNode === $('.compose') && $('.editor-resize-handle').nextElementSibling === $('.modes'));
 {
   const handle = $('.editor-resize-handle'), down = new w.Event('pointerdown', { bubbles: true, cancelable: true });
   Object.defineProperties(down, { button: { value: 0 }, clientY: { value: 100 }, pointerId: { value: 1 } });
   handle.dispatchEvent(down);
   const move = new w.Event('pointermove'); Object.defineProperty(move, 'clientY', { value: 120 }); w.document.dispatchEvent(move);
-  check('dragging the resize handle down shrinks the editor writing area', $('.ed-area').style.height === '140px');
+  check('dragging the resize handle down shrinks the editor writing area by the pointer movement',
+    $('.ed-area').style.height === (initialReplyEditorHeight - 20) + 'px');
   w.document.dispatchEvent(new w.Event('pointerup'));
 }
 for (let i = 0; i < 10; i++) $('.editor-resize-handle').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
