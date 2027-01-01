@@ -90,7 +90,8 @@ export async function runSentinel({ env = process.env, fetchImpl = globalThis.fe
   const created = [];
   const pending = [
     ...report.selected.map(finding => ({ finding, build: createSentinelIssue, kind: 'workflow' })),
-    ...deploymentReport.selected.map(finding => ({ finding, build: createNetlifyDeploymentIssue, kind: 'netlify' })),\n    ...pullRequestDeploymentReport.selected.map(finding => ({ finding, build: createNetlifyDeploymentIssue, kind: 'netlify_pr_preview' }))
+    ...deploymentReport.selected.map(finding => ({ finding, build: createNetlifyDeploymentIssue, kind: 'netlify' })),
+    ...pullRequestDeploymentReport.selected.map(finding => ({ finding, build: createNetlifyDeploymentIssue, kind: 'netlify_pr_preview' }))
   ].slice(0, config.maxNewIssues);
   for (const item of pending) {
     const finding = item.finding;
