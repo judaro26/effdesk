@@ -19,7 +19,7 @@ export function normalizeNetlifyStatus(status, { headSha, now = Date.now(), look
   try {
     const parsed = new URL(String(status.target_url || ''));
     if (parsed.protocol !== 'https:' || parsed.hostname !== 'app.netlify.com' || !/^\/sites\/[a-z0-9-]+\/deploys\/[a-z0-9-]+/i.test(parsed.pathname)) return null;
-    targetUrl = parsed.toString();
+    targetUrl = parsed.origin + parsed.pathname;
   } catch { return null; }
   const fingerprint = createHash('sha256').update(['effdesk-sentinel-netlify-v1', context.toLowerCase(), sha, state].join(':')).digest('hex');
   return Object.freeze({ context, state, headSha: sha, targetUrl, createdAt: new Date(created).toISOString(), fingerprint });
