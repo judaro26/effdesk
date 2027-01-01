@@ -20,6 +20,7 @@ async function githubJson(fetchImpl, url, token, { method = 'GET', body } = {}) 
     response = await fetchImpl(url, {
       method,
       redirect: 'error',
+      signal: AbortSignal.timeout(10000),
       headers: {
         accept: 'application/vnd.github+json',
         authorization: 'Bearer ' + token,
@@ -60,8 +61,11 @@ export async function runSentinel({ env = process.env, fetchImpl = globalThis.fe
   const base = 'https://api.github.com/repos/' + repository;
   const runData = await githubJson(fetchImpl, base + '/actions/runs?branch=' + encodeURIComponent(config.branch) + '&per_page=' + config.maxWorkflowRuns, token);
   const openIssueData = await githubJson(fetchImpl, base + '/issues?state=open&per_page=100&sort=updated&direction=desc', token);
-  const runs = Array.isArray(runData.workflow_runs) ? runData.workflow_runs : [];
-  const issues = Array.isArray(openIssueData) ? openIssueData : [];
+  if (!runData || !Array.isArray(runData.workflow_runs) || !Array.isArray(openIssueData)) {
+    throw new Error('GitHub API returned an incomplete monitoring response; Sentinel stopped without creating reports.');
+  }
+  const runs = runData.workflow_runs;
+  const issues = openIssueData;
   const report = buildSentinelReport({
     runs, openIssues: issues, now, lookbackHours: config.lookbackHours,
     maxNewIssues: config.maxNewIssues, branch: config.branch
@@ -86,7 +90,11 @@ export async function runSentinel({ env = process.env, fetchImpl = globalThis.fe
     repository,
     lookbackHours: config.lookbackHours,
     scannedRuns: runs.length,
-    apiRunsTruncated: Number(runData.total_count) > runs.length,
+    apiRunsTruncated: Number(runData.total_count) > runs.length &&
+      runs.length >= config.maxWorkflowRuns &&
+      runs.length > 0 &&
+      Math.min(...runs.map(run => Date.parse(run.updated_at || run.created_at)).filter(Number.isFinite)) >
+        now - config.lookbackHours * 60 * 60 * 1000,
     failureCount: report.failureCount,
     duplicateCount: report.duplicateCount,
     newFindingCount: report.newFindingCount,
