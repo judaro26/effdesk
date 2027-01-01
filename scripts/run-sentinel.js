@@ -2,6 +2,7 @@
 // Requires only the job-scoped GITHUB_TOKEN. It never reads logs or source code.
 import { pathToFileURL } from 'node:url';
 import { getSentinelConfig, buildSentinelReport, createSentinelIssue } from '../src/sentinel.js';
+import { buildNetlifyDeploymentFindings, createNetlifyDeploymentIssue } from '../src/sentinel-deployments.js';
 
 const MAX_RESPONSE_BYTES = 2_000_000;
 const API_VERSION = '2022-11-28';
@@ -60,28 +61,35 @@ export async function runSentinel({ env = process.env, fetchImpl = globalThis.fe
   const repository = parseRepository(env.GITHUB_REPOSITORY);
   const base = 'https://api.github.com/repos/' + repository;
   const runData = await githubJson(fetchImpl, base + '/actions/runs?branch=' + encodeURIComponent(config.branch) + '&per_page=' + config.maxWorkflowRuns, token);
+  const statusData = await githubJson(fetchImpl, base + '/commits/' + config.branch + '/status', token);
   const openIssueData = await githubJson(fetchImpl, base + '/issues?state=open&per_page=100&sort=updated&direction=desc', token);
-  if (!runData || !Array.isArray(runData.workflow_runs) || !Array.isArray(openIssueData)) {
+  if (!runData || !Array.isArray(runData.workflow_runs) || !statusData || !Array.isArray(statusData.statuses) || !/^[a-f0-9]{7,64}$/i.test(String(statusData.sha || '')) || !Array.isArray(openIssueData)) {
     throw new Error('GitHub API returned an incomplete monitoring response; Sentinel stopped without creating reports.');
   }
   const runs = runData.workflow_runs;
   const issues = openIssueData;
+  const deploymentReport = buildNetlifyDeploymentFindings(statusData.statuses, { headSha: statusData.sha, now, lookbackHours: config.lookbackHours, openIssues: issues });
   const report = buildSentinelReport({
     runs, openIssues: issues, now, lookbackHours: config.lookbackHours,
     maxNewIssues: config.maxNewIssues, branch: config.branch
   });
   const created = [];
-  for (const finding of report.selected) {
-    const issue = createSentinelIssue(finding);
+  const pending = [
+    ...report.selected.map(finding => ({ finding, build: createSentinelIssue, kind: 'workflow' })),
+    ...deploymentReport.selected.map(finding => ({ finding, build: createNetlifyDeploymentIssue, kind: 'netlify' }))
+  ].slice(0, config.maxNewIssues);
+  for (const item of pending) {
+    const finding = item.finding;
+    const issue = item.build(finding);
     if (config.dryRun) {
-      created.push({ dryRun: true, title: issue.title, fingerprint: finding.fingerprint });
+      created.push({ dryRun: true, kind: item.kind, title: issue.title, fingerprint: finding.fingerprint });
       continue;
     }
     const result = await githubJson(fetchImpl, base + '/issues', token, { method: 'POST', body: issue });
     if (!Number.isSafeInteger(Number(result.number)) || typeof result.html_url !== 'string') {
       throw new Error('GitHub accepted an issue request but returned an incomplete issue; review the repository before retrying.');
     }
-    created.push({ number: Number(result.number), url: result.html_url, title: issue.title, fingerprint: finding.fingerprint });
+    created.push({ number: Number(result.number), url: result.html_url, kind: item.kind, title: issue.title, fingerprint: finding.fingerprint });
   }
   return {
     ok: true,
@@ -98,7 +106,10 @@ export async function runSentinel({ env = process.env, fetchImpl = globalThis.fe
     failureCount: report.failureCount,
     duplicateCount: report.duplicateCount,
     newFindingCount: report.newFindingCount,
-    deferredCount: report.deferredCount,
+    deploymentFailureCount: deploymentReport.findings.length,
+    deploymentDuplicateCount: deploymentReport.duplicateCount,
+    deploymentNewFindingCount: deploymentReport.selected.length,
+    deferredCount: Math.max(0, report.newFindingCount + deploymentReport.selected.length - pending.length),
     created
   };
 }
