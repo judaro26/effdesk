@@ -165,7 +165,8 @@ const fakeFetch = async (url, options = {}) => {
   apiCalls.push({ url, method: options.method || 'GET', headers: options.headers });
   if (url.includes('/actions/runs?')) return response({ total_count: 1, workflow_runs: [baseRun()] });
   if (url.includes('/commits/main/status')) return response({ sha: 'a'.repeat(40), statuses: [netlifyStatus] });
-  if (url.includes('/pulls?state=open')) return response([]);
+  if (url.includes('/commits/' + 'b'.repeat(40) + '/status')) return response({ sha: 'b'.repeat(40), statuses: [netlifyStatus] });
+  if (url.includes('/pulls?state=open')) return response([{ number: 409, head: { sha: 'b'.repeat(40) } }]);
   if (url.includes('/issues?state=open')) return response([]);
   if (url.endsWith('/issues') && options.method === 'POST') return response({
     number: 222,
@@ -182,11 +183,13 @@ const runResult = await runSentinel({ env, fetchImpl: fakeFetch, now });
 assert.equal(runResult.ok, true);
 assert.equal(runResult.mode, 'report_only');
 assert.equal(runResult.failureCount, 1);
-assert.equal(runResult.created.length, 2);
+assert.equal(runResult.created.length, 3);
 assert.equal(runResult.created[0].number, 222);
-assert.equal(apiCalls.length, 6);
+assert.equal(apiCalls.length, 7);
 assert.equal(runResult.deploymentFailureCount, 1);
 assert.ok(runResult.created.some(item => item.kind === 'netlify'));
+assert.ok(runResult.created.some(item => item.kind === 'netlify_pr_preview'));
+assert.equal(runResult.pullRequestsScanned, 1);
 assert.ok(apiCalls.every(call => call.headers.authorization === 'Bearer test-only-token'));
 
 const recentBurst = Array.from({ length: 100 }, (_, index) => baseRun({
