@@ -6,6 +6,7 @@ import { check, done } from './lib/check.js';
 const html = readFileSync(new URL('../public/desk.html', import.meta.url), 'utf8');
 const polish = readFileSync(new URL('../public/css/desk-polish.css', import.meta.url), 'utf8');
 const refresh = readFileSync(new URL('../public/css/desk-refresh.css', import.meta.url), 'utf8');
+const desk = readFileSync(new URL('../public/js/desk.js', import.meta.url), 'utf8');
 
 const polishLink = html.indexOf('desk-polish.css');
 const refreshLink = html.indexOf('desk-refresh.css');
@@ -31,6 +32,10 @@ check('wide desktop header uses a dedicated toolbar grid instead of absolute pos
 check('the conversation messages use more width with tighter spacing',
   refresh.includes('padding:14px clamp(14px,1.4vw,22px)') &&
   refresh.includes('max-width:min(920px,90%)'));
+
+check('the reply composer starts with a viewport-adaptive writing area',
+  desk.includes("root.matchMedia('(max-width: 760px)').matches ? 180") &&
+  desk.includes('Math.min(260, Math.round((root.innerHeight || 900) * 0.24))'));
 
 check('the article editor toolbar wraps without creating a horizontal overflow strip',
   refresh.includes('.deskapp .ticket .compose .ae-bar{') &&
