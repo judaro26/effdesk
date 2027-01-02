@@ -96,6 +96,14 @@ Every hypothesis lists the missing evidence needed to assess it, such as failing
 
 The diagnosis engine is deterministic and metadata-only. It does not call a model, retrieve logs, inspect source diffs, access customer or tenant data, persist investigation records, or perform remediation. It explicitly marks root cause unconfirmed, inference disabled, and human approval required.
 
+### Sentinel Investigator human review report
+
+The human-review milestone adds `src/sentinel-investigator-review.js`, which renders the deterministic diagnosis as a bounded Markdown report. It includes incident references, correlation type, signal categories, confidence-labelled hypotheses, supporting packet/evidence references, validated source links, missing evidence, and an explicit reviewer decision boundary.
+
+The report is generated from the same in-memory, sanitized evidence packets used by the diagnosis engine. It does not fetch additional data, persist reports, create a second issue, invoke a model, or add customer/tenant information. Only allowlisted GitHub Actions, canonical Netlify deployment, and fixed public liveness evidence can be rendered. The output is capped at 12,000 characters and the runner exposes it as a review artifact in its JSON result; it is not added to public issue bodies.
+
+Every report labels hypotheses as unconfirmed, retains the diagnosis confidence levels, and states that human approval is required before any consequential action. This is a review aid, not an operational approval or root-cause attestation.
+
 ## Next gated capabilities
 
 | Stage | Capability | Required gate |
