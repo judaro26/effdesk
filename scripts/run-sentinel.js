@@ -7,6 +7,7 @@ import { probeApplicationHealth, createApplicationHealthIssue } from '../src/sen
 import { buildSentinelInvestigationPackets } from '../src/sentinel-investigator.js';
 import { diagnoseSentinelInvestigation } from '../src/sentinel-investigator-diagnosis.js';
 import { renderSentinelInvestigationReview } from '../src/sentinel-investigator-review.js';
+import { normalizeSentinelJobEvidence } from '../src/sentinel-job-evidence.js';
 
 const MAX_RESPONSE_BYTES = 2_000_000;
 const API_VERSION = '2022-11-28';
@@ -102,7 +103,14 @@ export async function runSentinel({ env = process.env, fetchImpl = globalThis.fe
     ...pullRequestDeploymentReport.selected.map(finding => ({ finding, build: createNetlifyDeploymentIssue, kind: 'netlify_pr_preview' })),
     ...healthSelected.map(finding => ({ finding, build: createApplicationHealthIssue, kind: 'application_health' }))
   ].slice(0, config.maxNewIssues);
-  const investigationPackets = buildSentinelInvestigationPackets(pending.map(item => ({ ...item.finding, kind: item.kind })));
+  const enrichedSignals = await Promise.all(pending.map(async item => {
+    if (item.kind !== 'workflow') return { ...item.finding, kind: item.kind };
+    const jobsData = await githubJson(fetchImpl,
+      base + '/actions/runs/' + encodeURIComponent(item.finding.runId) + '/jobs?per_page=100', token);
+    const jobEvidence = normalizeSentinelJobEvidence(jobsData);
+    return { ...item.finding, kind: item.kind, jobEvidence };
+  }));
+  const investigationPackets = buildSentinelInvestigationPackets(enrichedSignals);
   const diagnosis = diagnoseSentinelInvestigation(investigationPackets.packets || []);
   const investigationReview = renderSentinelInvestigationReview(diagnosis, investigationPackets.packets || []);
   for (const item of pending) {
