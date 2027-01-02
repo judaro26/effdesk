@@ -10,7 +10,13 @@ const signals = [
     kind: 'workflow', fingerprint: fingerprint(1), workflowName: 'Security regression',
     workflowId: 8, runId: 42, conclusion: 'failure', event: 'push',
     headSha: commit, finishedAt: '2027-01-02T01:00:00Z',
-    runUrl: 'https://github.com/judaro26/effdesk/actions/runs/42'
+    runUrl: 'https://github.com/judaro26/effdesk/actions/runs/42',
+    jobEvidence: {
+      ok: true, classification: 'test_or_quality_check_failure',
+      jobs: [{ id: 91, name: 'Unit tests', conclusion: 'failure', status: 'completed' }],
+      failedJobs: [{ id: 91, name: 'Unit tests', conclusion: 'failure' }],
+      failedSteps: [{ job: 'Unit tests', name: 'Run regression tests', number: 2, conclusion: 'failure' }]
+    }
   },
   {
     kind: 'netlify', fingerprint: fingerprint(2), context: 'netlify/effdesk',
@@ -36,6 +42,9 @@ assert.match(rendered.report, /Confidence: \*\*low\*\*/);
 assert.match(rendered.report, /Root cause confirmed: \*\*No\*\*/);
 assert.match(rendered.report, /Evidence still needed/);
 assert.match(rendered.report, /Security regression/);
+assert.match(rendered.report, /test_or_quality_check_failure/);
+assert.match(rendered.report, /Run regression tests/);
+assert.match(rendered.report, /Unit tests/);
 assert.match(rendered.report, /Open source/);
 assert.match(rendered.report, /AI inference: disabled/);
 assert.match(rendered.report, /Actions taken: none/);
