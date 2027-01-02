@@ -179,7 +179,7 @@ const fakeFetch = async (url, options = {}) => {
   apiCalls.push({ url, method: options.method || 'GET', headers: options.headers });
   if (url === SENTINEL_LIVENESS_URL) return { status: 200, json: async () => ({ ok: true, service: 'effdesk' }) };
   if (url.includes('/actions/runs?')) return response({ total_count: 1, workflow_runs: [baseRun()] });
-  if (url.includes('/actions/runs/12345/jobs?')) return response({ jobs: [{ id: 501, name: 'Security regression tests', status: 'completed', conclusion: 'failure', steps: [{ number: 8, name: 'Run regression tests', conclusion: 'failure' }] }] });
+  if (/\\/actions\\/runs\\/\\d+\\/jobs\\?/.test(url)) return response({ jobs: [{ id: 501, name: 'Security regression tests', status: 'completed', conclusion: 'failure', steps: [{ number: 8, name: 'Run regression tests', conclusion: 'failure' }] }] });
   if (url.includes('/commits/main/status')) return response({ sha: 'a'.repeat(40), statuses: [netlifyStatus] });
   if (url.includes('/commits/' + 'b'.repeat(40) + '/status')) return response({ sha: 'b'.repeat(40), statuses: [netlifyStatus] });
   if (url.includes('/pulls?state=open')) return response([{ number: 409, head: { sha: 'b'.repeat(40) } }]);
@@ -277,7 +277,7 @@ const dryResult = await runSentinel({
     dryCalls.push(options.method || 'GET');
     if (url === SENTINEL_LIVENESS_URL) return { status: 200, json: async () => ({ ok: true, service: 'effdesk' }) };
     if (url.includes('/actions/runs?')) return response({ total_count: 1, workflow_runs: [baseRun()] });
-    if (url.includes('/actions/runs/12345/jobs?')) return response({ jobs: [{ id: 501, name: 'Security regression tests', status: 'completed', conclusion: 'failure', steps: [{ number: 8, name: 'Run regression tests', conclusion: 'failure' }] }] });
+    if (/\\/actions\\/runs\\/\\d+\\/jobs\\?/.test(url)) return response({ jobs: [{ id: 501, name: 'Security regression tests', status: 'completed', conclusion: 'failure', steps: [{ number: 8, name: 'Run regression tests', conclusion: 'failure' }] }] });
     if (url.includes('/commits/main/status')) return response({ sha: 'a'.repeat(40), statuses: [] });
     if (url.includes('/pulls?state=open')) return response([]);
     if (url.includes('/issues?state=open')) return response([]);
