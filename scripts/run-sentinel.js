@@ -6,6 +6,7 @@ import { buildNetlifyDeploymentFindings, buildNetlifyPullRequestFindings, create
 import { probeApplicationHealth, createApplicationHealthIssue } from '../src/sentinel-health.js';
 import { buildSentinelInvestigationPackets } from '../src/sentinel-investigator.js';
 import { diagnoseSentinelInvestigation } from '../src/sentinel-investigator-diagnosis.js';
+import { renderSentinelInvestigationReview } from '../src/sentinel-investigator-review.js';
 
 const MAX_RESPONSE_BYTES = 2_000_000;
 const API_VERSION = '2022-11-28';
@@ -103,6 +104,7 @@ export async function runSentinel({ env = process.env, fetchImpl = globalThis.fe
   ].slice(0, config.maxNewIssues);
   const investigationPackets = buildSentinelInvestigationPackets(pending.map(item => ({ ...item.finding, kind: item.kind })));
   const diagnosis = diagnoseSentinelInvestigation(investigationPackets.packets || []);
+  const investigationReview = renderSentinelInvestigationReview(diagnosis, investigationPackets.packets || []);
   for (const item of pending) {
     const finding = item.finding;
     const issue = item.build(finding);
@@ -140,6 +142,7 @@ export async function runSentinel({ env = process.env, fetchImpl = globalThis.fe
     applicationHealth: { ok: applicationHealth.ok, status: applicationHealth.status, latencyMs: applicationHealth.latencyMs, failureCount: applicationHealth.finding ? 1 : 0, duplicateCount: healthDuplicate ? 1 : 0, newFindingCount: healthSelected.length },
     investigationPackets: { mode: investigationPackets.mode, packetCount: investigationPackets.packetCount, signalCount: investigationPackets.acceptedSignalCount, inferenceEnabled: false },
     investigationDiagnosis: { mode: diagnosis.mode, incidentCount: diagnosis.incidentCount, hypothesisCount: diagnosis.hypothesisCount, rootCauseConfirmed: false, inferenceEnabled: false },
+    investigationReview: { available: investigationReview.ok, format: investigationReview.format || null, characterCount: investigationReview.characterCount || 0, report: investigationReview.report || null },
     deferredCount: Math.max(0, report.newFindingCount + deploymentReport.selected.length + pullRequestDeploymentReport.selected.length + healthSelected.length - pending.length),
     created
   };
