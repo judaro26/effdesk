@@ -73,6 +73,9 @@ jobs:
       - name: Test Sentinel deterministic diagnosis and correlation
         run: node scripts/test-sentinel-investigator-diagnosis.js
 
+      - name: Test Sentinel human investigation review report
+        run: node scripts/test-sentinel-investigator-review.js
+
       - name: Test Sentinel schedule watchdog and self-monitoring
         run: node scripts/test-sentinel-watchdog.js
 
