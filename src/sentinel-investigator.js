@@ -32,7 +32,20 @@ function projectSignal(signal) {
         event: text(signal.event, 40),
         commit: String(signal.headSha).toLowerCase(),
         completedAt: text(signal.finishedAt, 40),
-        runUrl
+        runUrl,
+        jobEvidence: signal.jobEvidence && signal.jobEvidence.ok === true ? {
+          status: 'available',
+          classification: text(signal.jobEvidence.classification, 60),
+          jobs: (Array.isArray(signal.jobEvidence.jobs) ? signal.jobEvidence.jobs : []).slice(0, 20).map(job => ({
+            id: Number(job.id), name: text(job.name, 100), conclusion: text(job.conclusion, 32), status: text(job.status, 32)
+          })).filter(job => Number.isSafeInteger(job.id) && job.id > 0),
+          failedJobs: (Array.isArray(signal.jobEvidence.failedJobs) ? signal.jobEvidence.failedJobs : []).slice(0, 20).map(job => ({
+            id: Number(job.id), name: text(job.name, 100), conclusion: text(job.conclusion, 32)
+          })).filter(job => Number.isSafeInteger(job.id) && job.id > 0),
+          failedSteps: (Array.isArray(signal.jobEvidence.failedSteps) ? signal.jobEvidence.failedSteps : []).slice(0, 30).map(step => ({
+            job: text(step.job, 100), name: text(step.name, 100), number: Number(step.number), conclusion: text(step.conclusion, 32)
+          })).filter(step => Number.isInteger(step.number) && step.number > 0)
+        } : { status: 'unavailable', classification: 'metadata_unavailable', jobs: [], failedJobs: [], failedSteps: [] }
       }
     };
   }
