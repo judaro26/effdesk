@@ -70,6 +70,8 @@ jobs:
 
       - name: Test Sentinel metadata-only investigation packets
         run: node scripts/test-sentinel-investigator.js
+      - name: Test Sentinel deterministic diagnosis and correlation
+        run: node scripts/test-sentinel-investigator-diagnosis.js
 
       - name: Test Sentinel schedule watchdog and self-monitoring
         run: node scripts/test-sentinel-watchdog.js
