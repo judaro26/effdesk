@@ -96,6 +96,14 @@ Every hypothesis lists the missing evidence needed to assess it, such as failing
 
 The diagnosis engine is deterministic and metadata-only. It does not call a model, retrieve logs, inspect source diffs, access customer or tenant data, persist investigation records, or perform remediation. It explicitly marks root cause unconfirmed, inference disabled, and human approval required.
 
+### Sentinel Investigator job and step evidence
+
+For each newly selected GitHub Actions workflow finding, Sentinel makes one additional read-only GitHub Actions jobs request, bounded to 100 jobs. `src/sentinel-job-evidence.js` projects at most 20 job summaries and 30 failed steps per failed job into an allowlisted structure containing job/step names, numeric IDs, status, and conclusion. It does not retrieve logs, annotations, command output, artifacts, source files, or environment values.
+
+The deterministic classifier uses only failed step names to provide cautious categories such as test/quality-check, build, dependency/setup, or general job/runner failure. These are triage hints, not root-cause claims. If metadata is missing, the report explicitly marks it unavailable. Job and step details are included in the bounded human-review report, not in public Sentinel issue bodies.
+
+The extra request is made only for workflow findings selected under the existing per-run issue cap. Redirects, timeouts, response-size limits, and GitHub API error handling remain enforced by the shared API client. The runner stops safely if the metadata request fails, before creating any report issues.
+
 ### Sentinel Investigator human review report
 
 The human-review milestone adds `src/sentinel-investigator-review.js`, which renders the deterministic diagnosis as a bounded Markdown report. It includes incident references, correlation type, signal categories, confidence-labelled hypotheses, supporting packet/evidence references, validated source links, missing evidence, and an explicit reviewer decision boundary.

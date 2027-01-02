@@ -19,7 +19,12 @@ function evidenceDescription(type, item) {
         'Run: ' + item.runId,
         'Conclusion: ' + clean(item.conclusion, 32),
         'Branch: main',
-        'Commit: ' + clean(item.commit, 40)
+        'Commit: ' + clean(item.commit, 40),
+        ...(item.jobEvidence?.status === 'available' ? [
+          'Job classification: ' + clean(item.jobEvidence.classification, 60),
+          'Failed jobs: ' + (item.jobEvidence.failedJobs?.length ? item.jobEvidence.failedJobs.map(job => clean(job.name, 100) + ' (' + clean(job.conclusion, 32) + ')').join(', ') : 'none reported'),
+          'Failed steps: ' + (item.jobEvidence.failedSteps?.length ? item.jobEvidence.failedSteps.map(step => clean(step.job, 100) + ' / ' + clean(step.name, 100) + ' (' + clean(step.conclusion, 32) + ')').join('; ') : 'none reported')
+        ] : ['Job/step metadata: unavailable'])
       ],
       url: item.runUrl
     };

@@ -179,6 +179,7 @@ const fakeFetch = async (url, options = {}) => {
   apiCalls.push({ url, method: options.method || 'GET', headers: options.headers });
   if (url === SENTINEL_LIVENESS_URL) return { status: 200, json: async () => ({ ok: true, service: 'effdesk' }) };
   if (url.includes('/actions/runs?')) return response({ total_count: 1, workflow_runs: [baseRun()] });
+  if (/\/actions\/runs\/\d+\/jobs\?/.test(url)) return response({ jobs: [{ id: 501, name: 'Security regression tests', status: 'completed', conclusion: 'failure', steps: [{ number: 8, name: 'Run regression tests', conclusion: 'failure' }] }] });
   if (url.includes('/commits/main/status')) return response({ sha: 'a'.repeat(40), statuses: [netlifyStatus] });
   if (url.includes('/commits/' + 'b'.repeat(40) + '/status')) return response({ sha: 'b'.repeat(40), statuses: [netlifyStatus] });
   if (url.includes('/pulls?state=open')) return response([{ number: 409, head: { sha: 'b'.repeat(40) } }]);
@@ -200,7 +201,7 @@ assert.equal(runResult.mode, 'report_only');
 assert.equal(runResult.failureCount, 1);
 assert.equal(runResult.created.length, 3);
 assert.equal(runResult.created[0].number, 222);
-assert.equal(apiCalls.length, 9);
+assert.equal(apiCalls.length, 10);
 assert.equal(runResult.deploymentFailureCount, 1);
 assert.ok(runResult.created.some(item => item.kind === 'netlify'));
 assert.ok(runResult.created.some(item => item.kind === 'netlify_pr_preview'));
@@ -214,8 +215,10 @@ assert.equal(runResult.investigationDiagnosis.incidentCount, 2);
 assert.equal(runResult.investigationDiagnosis.hypothesisCount, 2);
 assert.equal(runResult.investigationDiagnosis.rootCauseConfirmed, false);
 assert.equal(runResult.investigationDiagnosis.inferenceEnabled, false);
+assert.match(runResult.investigationReview.report, /Run regression tests/);
+assert.match(runResult.investigationReview.report, /test_or_quality_check_failure/);
 const githubApiCalls = apiCalls.filter(call => call.url !== SENTINEL_LIVENESS_URL);
-assert.equal(githubApiCalls.length, 8);
+assert.equal(githubApiCalls.length, 9);
 assert.ok(githubApiCalls.every(call => call.headers.authorization === 'Bearer test-only-token'));
 assert.ok(apiCalls.some(call => call.url === SENTINEL_LIVENESS_URL && !call.headers?.authorization));
 
@@ -232,6 +235,7 @@ const coverageResult = await runSentinel({
   fetchImpl: async (url, options = {}) => {
     if (url === SENTINEL_LIVENESS_URL) return { status: 200, json: async () => ({ ok: true, service: 'effdesk' }) };
     if (url.includes('/actions/runs?')) return response({ total_count: 200, workflow_runs: recentBurst });
+    if (/\/actions\/runs\/\d+\/jobs\?/.test(url)) return response({ jobs: [] });
     if (url.includes('/commits/main/status')) return response({ sha: 'a'.repeat(40), statuses: [] });
     if (url.includes('/pulls?state=open')) return response([]);
     if (url.includes('/issues?state=open')) return response([]);
@@ -273,6 +277,7 @@ const dryResult = await runSentinel({
     dryCalls.push(options.method || 'GET');
     if (url === SENTINEL_LIVENESS_URL) return { status: 200, json: async () => ({ ok: true, service: 'effdesk' }) };
     if (url.includes('/actions/runs?')) return response({ total_count: 1, workflow_runs: [baseRun()] });
+    if (/\/actions\/runs\/\d+\/jobs\?/.test(url)) return response({ jobs: [{ id: 501, name: 'Security regression tests', status: 'completed', conclusion: 'failure', steps: [{ number: 8, name: 'Run regression tests', conclusion: 'failure' }] }] });
     if (url.includes('/commits/main/status')) return response({ sha: 'a'.repeat(40), statuses: [] });
     if (url.includes('/pulls?state=open')) return response([]);
     if (url.includes('/issues?state=open')) return response([]);
@@ -282,7 +287,7 @@ const dryResult = await runSentinel({
 });
 assert.equal(dryResult.mode, 'dry_run');
 assert.equal(dryResult.created.length, 1);
-assert.deepEqual(dryCalls, ['GET', 'GET', 'GET', 'GET', 'GET']);
+assert.deepEqual(dryCalls, ['GET', 'GET', 'GET', 'GET', 'GET', 'GET']);
 
 let nonMainFetches = 0;
 const nonMain = await runSentinel({

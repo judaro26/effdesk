@@ -95,7 +95,7 @@ export function diagnoseSentinelInvestigation(packets) {
         statement: 'A workflow failure and a Netlify deployment failure share this commit. A shared change or build pipeline issue is plausible, but the available metadata does not establish causation.',
         confidence: 'moderate',
         refs,
-        missing: ['Failing workflow job and step details', 'Build/deploy logs and provider error classification', 'Comparison with the last successful commit']
+        missing: ['Detailed test output and runner diagnostics', 'Build/deploy logs and provider error classification', 'Comparison with the last successful commit']
       }));
     } else if (types.has('workflow_failure')) {
       hypotheses.push(makeHypothesis({
@@ -103,7 +103,7 @@ export function diagnoseSentinelInvestigation(packets) {
         statement: 'A GitHub Actions workflow failed on this commit. The signal does not identify whether the cause is a code regression, test failure, or runner issue.',
         confidence: 'low',
         refs,
-        missing: ['Failing job and step details', 'Test output or runner diagnostics', 'Comparison with a successful run']
+        missing: ['Detailed test output and runner diagnostics', 'Runner/infrastructure diagnostics', 'Comparison with a successful run']
       }));
     } else {
       hypotheses.push(makeHypothesis({
