@@ -252,6 +252,7 @@ const incompleteCoverage = await runSentinel({
   fetchImpl: async (url) => {
     if (url === SENTINEL_LIVENESS_URL) return { status: 200, json: async () => ({ ok: true, service: 'effdesk' }) };
     if (url.includes('/actions/runs?')) return response({ total_count: 200, workflow_runs: oldBurst });
+    if (/\\/actions\\/runs\\/\\d+\\/jobs\\?/.test(url)) return response({ jobs: [] });
     if (url.includes('/commits/main/status')) return response({ sha: 'a'.repeat(40), statuses: [] });
     if (url.includes('/pulls?state=open')) return response([]);
     if (url.includes('/issues?state=open')) return response([]);
